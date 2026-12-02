@@ -8,14 +8,19 @@ It is not the self-hosted board in this repo; the two are separate.
 ## Nothing polls
 
 - Adding or editing an item writes only to `items`. It wakes nobody and costs no tokens.
-- Only button presses write a doc to `events`. Right after, the page calls
-  `fire_trigger` (Claude Code Remote connector) on the scheduled task named in
-  `meta/dispatch.triggerId` ("TAK Work Tracker: button pressed", poke-only, wakes the
-  coordinator session). One press = one wake.
-- If the wake fails (connector not allowed, offline), the event still sits in `events`
-  with `handled: false`. It is handled the next time Claude is woken or Jon asks.
-- Artifact watches can't be used for this: they wake only on a republish or a comment sent
-  to Claude, never on db writes.
+- Only button presses write a doc to `events`. Then the page wakes Claude:
+  1. It tries `fire_trigger` (Claude Code Remote connector) on `meta/dispatch.triggerId`
+     ("TAK Work Tracker: button pressed", poke-only, wakes the coordinator session). From a page
+     this failed with `tool_error` on the first press (2026-12-02); the same call works from a session.
+  2. Fallback: the page publishes just `wake.json` (files form of the `artifact` capability). That
+     mints a new artifact version, which wakes every session **watching the artifact**. So the
+     coordinator must keep a watch on it (`ArtifactComments action: "watch"` with the URL) and
+     re-arm it after a session restart. A wake that names a republish of this artifact means
+     "read unhandled `events`". The page view keeps running; nothing else changes.
+- If both fail, the event still sits in `events` with `handled: false`, and the page shows the
+  error codes. It is handled the next time Claude is woken or Jon asks.
+- Republishing the page from a session also wakes watchers; after such a publish, check
+  `events` anyway (it's cheap) or ignore the wake if you made it.
 
 ## On every wake
 
