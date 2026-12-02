@@ -48,6 +48,22 @@ It is not the self-hosted board in this repo; the two are separate.
    status `ask` + `askReason` when it needs Jon, and a `log` entry for each step
    (PR opened, CI green, merged…). It must touch `updated` at least every hour while building.
 
+## New projects (kind `new-repo`) and pasted repos
+
+The picker's "+ New project…" writes `meta/repos` {key: {group, description, visibility, mode, url, state}}.
+
+- **Create** (`mode: "create"`, `state: "planned"`): also adds an item with `kind: "new-repo"` and
+  `newRepo` {name, group, description, visibility, template}. Nothing happens until Run now / batch.
+  On run: `gh api user/repos -f name=<name> -f description=<description> -F private=true` (only private
+  repos can be created from a session; if `visibility` is `public`, tell Jon to switch it on GitHub),
+  attach it with `add_repo`, copy in jpat-12/TAK-Template-AgentWorkspace (no `.git`, no secrets),
+  add a CLAUDE.md that points to the tracker URL and the R-number rule, a README with the
+  description, push the first commit to `main` (an empty repo has no other branch), then set
+  `meta/repos[name].state: "created"`, `url`, and the item to `test` with a log entry.
+- **Pasted link** (`mode: "link"`, `state: "linked"`): the repo is in the picker at once. Key is the
+  bare name for jpat-12 repos, `owner/name` otherwise. The first run of any item for it does the
+  pre-flight below; if the repo isn't attached, try `add_repo`, else `ask` with the reason.
+
 ## Batches
 
 - Pick items with status `batch` that aren't blocked (`blockedBy` names an item not `done`/`live`),
@@ -102,7 +118,7 @@ Statuses: `open` New · `queued` · `batch` · `build` · `paused` · `stalled` 
 `done` Finished (**only Jon sets `done`**).
 
 Other docs: `meta/dispatch` {triggerId}, `meta/batch` {state, cap, startAt, nums},
-`meta/aspects` {repo: [custom aspects]}, `deploy/current` {state, title, details, num,
+`meta/aspects` {repo: [custom aspects]}, `meta/repos` {key: {group, description, visibility, mode, url, state}}, `deploy/current` {state, title, details, num,
 requestedAt, respondedAt, note, result, doneAt}.
 
 ## Export / import
