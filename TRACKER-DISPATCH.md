@@ -118,7 +118,7 @@ allows). When an item goes to `ask`, the coordinator also pings Jon's phone.
 
 ## Data model
 
-`items/<id>`: `num` (R12, sub-items R12.1), `repo`, `aspect`, `tags` [repo, aspect], `kind`
+`items/<id>`: `num` (R12; sub-items nest to any depth: R12.1, R12.1.1), `repo`, `aspect`, `tags` [repo, aspect], `kind`
 (request/problem/fix/sub-item), `status`, `priority` (high/normal/low), `blockedBy` (R-number),
 `title`, `note`, `doneWhen`, `verified`, `todo`, `prUrl`, `prState` (open/approved/merged/closed),
 `askReason`, `badNote`, `pausedReason`, `resumeAt`, `parent` (doc id), `log` [{at, text}],
@@ -137,3 +137,10 @@ requestedAt, respondedAt, note, result, doneAt}.
 Export and Import run in the page only (JSON, upsert by `num`; imported `queued`/`build`
 items come in as `open`). Nightly backups land on the `tracker-backups` branch of this repo
 under `backups/tracker/`.
+
+## Nested sub-items
+
+Sub-items can have sub-items (`parent` is the direct parent's doc id; numbers R12.1.1 …). Every rule
+that looks at an item's children means **all descendants**: the column placement, the Mark finished
+lock, filters/search, and "is anything still open". A sub-item at any depth can be sent to Claude on
+its own; work it like any item, cite its full number, and touch its ancestors only to log.
