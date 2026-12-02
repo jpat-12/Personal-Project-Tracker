@@ -13,11 +13,11 @@ It is not the self-hosted board in this repo; the two are separate.
      new artifact version, which wakes every session **watching the artifact**. The project chat
      (coordinator) keeps that watch (`ArtifactComments action: "watch"` with the URL) and re-arms it
      after a restart. No other session should watch it, so only the coordinator is woken.
-  2. **Fallback:** `fire_trigger` on `meta/dispatch.triggerId` ("TAK Work Tracker: button pressed").
-     From a page this returned `tool_error` on the first press (2026-12-02). A firing that lands in a
-     session other than the coordinator must only forward a wake to the coordinator and never do
-     the work (it may lack GitHub access, and it would race the coordinator's worker threads).
-- If both fail, the event still sits in `events` with `handled: false`, and the page shows the
+  2. The old fallback (`fire_trigger` on a scheduled task) was removed on 2026-12-02: from a page it
+     returned `tool_error`, and its firings landed in a session without GitHub access. The page
+     still has the code path, but `meta/dispatch.triggerId` is empty, so it is skipped. Don't
+     re-add one: only the coordinator may handle events.
+- If the wake fails, the event still sits in `events` with `handled: false`, and the page shows the
   error codes. It is handled the next time Claude is woken or Jon asks.
 - A republish of the page from a session also wakes watchers; reading `events` then is harmless.
 
