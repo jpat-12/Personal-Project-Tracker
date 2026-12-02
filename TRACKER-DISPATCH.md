@@ -144,3 +144,20 @@ Sub-items can have sub-items (`parent` is the direct parent's doc id; numbers R1
 that looks at an item's children means **all descendants**: the column placement, the Mark finished
 lock, filters/search, and "is anything still open". A sub-item at any depth can be sent to Claude on
 its own; work it like any item, cite its full number, and touch its ancestors only to log.
+
+## Security findings (Security tab, collection `security`)
+
+- One doc per finding, doc id the lowercase number (`s1`), fields: `id` ("S1"), `repo`, `severity`
+  (critical/high/medium/low), `category`, `title`, `location`, `evidence` (never paste a secret's
+  value: name the file and the kind of secret), `fix`, `status`, `created`, optional `prUrl`,
+  `askReason`, `log` [{at, text}].
+- Statuses: `open`, `queued`, `batch`, `build` (shown as Fixing), `paused`, `ask`, `fixed`,
+  `accepted` (Jon accepted the risk, with `riskNote`). Only Jon sets `fixed` by hand or `accepted`;
+  Claude may set `fixed` after the fix PR merges.
+- Send to Claude → Run now writes event `security_fix` with `collection: "security"`, `itemId`
+  (the finding's doc id) and `num` (S-number). Handle it like `run`: claim the finding by moving it to
+  `build` with a pinned write, fix it on a branch, open a PR, set `prUrl`, then `ask` (merge needs
+  Jon) or `fixed` after merge. Leaked secrets: follow the repo's incident steps; the fix is rotation,
+  not just deletion.
+- Add to batch sets `batch`. Run batch's `meta/batch.nums` mixes S- and R-numbers; findings go first
+  (critical/high count as High priority).
