@@ -8,15 +8,16 @@ It is not the self-hosted board in this repo; the two are separate.
 ## Nothing polls
 
 - Adding or editing an item writes only to `items`. It wakes nobody and costs no tokens.
-- Only button presses write a doc to `events`. Then the page wakes Claude:
-  1. **Primary:** it publishes just `wake.json` (files form of the `artifact` capability). That mints a
-     new artifact version, which wakes every session **watching the artifact**. The project chat
-     (coordinator) keeps that watch (`ArtifactComments action: "watch"` with the URL) and re-arms it
-     after a restart. No other session should watch it, so only the coordinator is woken.
-  2. The old fallback (`fire_trigger` on a scheduled task) was removed on 2026-12-02: from a page it
-     returned `tool_error`, and its firings landed in a session without GitHub access. The page
-     still has the code path, but `meta/dispatch.triggerId` is empty, so it is skipped. Don't
-     re-add one: only the coordinator may handle events.
+- Only button presses write a doc to `events`. Then the page wakes Claude by posting a
+  **comment sent to Claude** (`comments` capability, `sendToClaude`) into one "Claude inbox" thread
+  on the artifact (its id is kept in `meta/dispatch.threadId`; a new thread is started if it's gone).
+  The project chat's artifact watch wakes on exactly that. Jon allows "comment as me" once, on the
+  first press.
+- On that wake: handle unhandled `events` (below), then reply in the inbox thread with one line
+  ("Handled R12 run") so the thread shows what happened. Don't resolve it: it is reused.
+- Things that did NOT work (2026-12-02), don't bring them back: `fire_trigger` from the page
+  (`tool_error`; its scheduled task also ran work in a session without GitHub access), and a
+  `wake.json` files publish (a watch does not wake on republishes from the page).
 - If the wake fails, the event still sits in `events` with `handled: false`, and the page shows the
   error codes. It is handled the next time Claude is woken or Jon asks.
 - A republish of the page from a session also wakes watchers; reading `events` then is harmless.
