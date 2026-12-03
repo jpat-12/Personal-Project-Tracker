@@ -1,0 +1,1791 @@
+{
+  "format": "tak-work-tracker",
+  "version": 1,
+  "exportedAt": "2026-12-03T08:51:34.216108Z",
+  "aspects": {},
+  "repos": {
+    "DispatchTAK": {
+      "added": 1796242897960,
+      "description": "DispatchTAK is dirived from my CrowdCAD project...it is meant to be a sold version that is entirely run in-house via my organization or licensed for on-prem",
+      "group": "Plugin suites",
+      "mode": "link",
+      "state": "linked",
+      "url": "https://github.com/jpat-12/DispatchTAK",
+      "visibility": ""
+    }
+  },
+  "security": [
+    {
+      "category": "secret",
+      "created": 1796251708685,
+      "evidence": "A text file of 16 recovery-code-shaped values sits inside a zip in this public repo. GitHub recovery codes let someone sign in without your second factor. Found by unpacking the zip; values not copied anywhere.",
+      "fix": "Today: GitHub → Settings → Password and authentication → Recovery codes → Generate new codes (this cancels the old set), then check Settings → Security log for sign-ins you don't recognise. Then delete the zip and purge it from history (or delete the repo). Forks and caches may still hold it, so regenerating is the real fix.",
+      "id": "S1",
+      "location": "Package-Creation/channels.zip → channels/github-recovery-codes.txt (added e997bc3, 2023-12-21; still in HEAD)",
+      "repo": "TAKSERVER-INSTALL",
+      "severity": "critical",
+      "status": "open",
+      "title": "GitHub account recovery codes are in a public repo"
+    },
+    {
+      "category": "credential-reuse",
+      "created": 1796251708686,
+      "evidence": "A script compared the values without printing them: the eServices login in two HAR captures, the ArcGIS default in TACTICS settings, a TAK Portal user's password and a comment in VISTA's first mediamtx.yml are the same 16-character password. Near-identical variants are public (S3, S4), so it is guessable. These repos are private, but anyone with read access, a backup, or a future visibility change sees it.",
+      "fix": "Change the eServices password now, then every account that used it (ArcGIS, TAK Portal, VISTA/MediaMTX) to a unique password from a password manager, and confirm MFA is on. Remove the HARs, change the TACTICS default to os.environ['ESRI_PASSWORD'] with no fallback, and purge history in all four repos.",
+      "id": "S2",
+      "location": "WMIRS_HAR_Files: www.capnhq.gov.har and OpsQuals&LOStyleLookup.har (eServices login POST), create group & create user.har (TAK Portal user); TACTICS-WMIRS and TACTICS-Server-Offline: tactics/settings.py:114 (ESRI_PASSWORD default); VISTA_Server history: mediamtx.yml:77 at 0b8beef (removed in 987e79f)",
+      "repo": "WMIRS_HAR_Files",
+      "severity": "critical",
+      "status": "open",
+      "title": "Your eServices password is reused across services and stored in plain text in 4 repos"
+    },
+    {
+      "category": "credential-reuse",
+      "created": 1796251708687,
+      "evidence": "The Esri commits pass an ArcGIS org username and password to GIS(). cypat sets one password on every user. Both passwords are one character away from the S2 password (edit distance measured by script, values never printed). Both repos are public, so this password family should be treated as known.",
+      "fix": "Change the ArcGIS account password and every account that uses a variant of this password (CAP accounts first), turn on MFA, and review the ArcGIS org's sign-in log and item history for changes you didn't make. Remove the line from cypat and purge both histories, or delete and re-create the repos.",
+      "id": "S3",
+      "location": "TeamAwearnessKit-Esri-Integration history: feature-layer/f-layer-push.py:6 at d63662a (removed in 91058d4), feature-layer/f-l-overwrite.py:9 at c42c7de; cypat HEAD: Linux/Ubuntu/Shell/user-manager.sh:208, Linux/Debian/user-manager.sh:206",
+      "repo": "TeamAwearnessKit-Esri-Integration",
+      "severity": "critical",
+      "status": "open",
+      "title": "Public repos hold an ArcGIS org login and near-copies of your reused password"
+    },
+    {
+      "category": "hardcoded-credential",
+      "created": 1796251708688,
+      "evidence": "UserManager.jar usermod -A sets a literal 23-character password (same family as S2) for an admin username derived from your CAP email, and the script prints it. Every TAK Server built with these public scripts, yours or anyone else's, gets this admin, and centos.sh forwards 443 to the 8446 admin port.",
+      "fix": "On every TAK Server built from these scripts: delete that admin or change its password, then audit UserAuthenticationFile.xml and recent admin activity. In the scripts, prompt for the password or generate one and never echo it; purge history or delete the repo.",
+      "id": "S4",
+      "location": "centos-install/centos.sh:83, :114 (and echoed at :120); takserver-deb-installer/install-deb.sh:960. In HEAD since 3aab26b (2023-12-17)",
+      "repo": "TAKSERVER-INSTALL",
+      "severity": "critical",
+      "status": "open",
+      "title": "Install scripts create a TAK Server admin account with a hard-coded password"
+    },
+    {
+      "category": "secret",
+      "created": 1796251708689,
+      "evidence": "Seed values for the authenticator are in the example env file, code and docs. With the S2 password they give both login factors. The repo is private, but the seed never expires until the authenticator is re-enrolled.",
+      "fix": "In eServices, remove and re-add the authenticator so a new seed is issued (the old seed stops working). Keep the seed only in an untracked .env or a secret store, put an obvious placeholder in .env.example and the docs, and purge history.",
+      "id": "S5",
+      "location": ".env.example:45 (spaced base32 seed), backend/auth/totp.py:33 and docs/implementation.md:159 (otpauth URI). In HEAD since b72394b (2026-06-04)",
+      "repo": "WMIRS-Auth",
+      "severity": "critical",
+      "status": "open",
+      "title": "TOTP seed for an eServices account is committed"
+    },
+    {
+      "category": "injection",
+      "created": 1796251708690,
+      "evidence": "subprocess.run(f\"...usermod -p {password} ... {email}\", shell=True) with no validation of email, and the password rule actually requires shell metacharacters. Flask runs with debug=True on 0.0.0.0:8447 and the service file has no User=, so it runs as root. Anyone who can reach port 8447 gets root on the TAK host and can also self-register accounts.",
+      "fix": "If it is running anywhere, stop it today and check that host for compromise. Rewrite with argument lists (no shell), strict validation of email and password, debug off, an unprivileged service user, and admin approval before accounts are created.",
+      "id": "S6",
+      "location": "User Registration Interface/app.py:36-41, :69; User Registration Interface/user-registration.service (pushed 2026-01-05)",
+      "repo": "TeamAwearnessKit",
+      "severity": "critical",
+      "status": "open",
+      "title": "Self-registration app runs shell commands as root with user input (unauthenticated RCE)"
+    },
+    {
+      "category": "auth-bypass",
+      "created": 1796251708691,
+      "evidence": "Anyone who can reach the API and knows a CAPID (/api/auth/status reveals the active one) can act as that member in WMIRS: read rosters and IC contacts, sign members in or out, upload or delete mission files, post log entries. /api/members/search returns the whole wing roster including cadets; /api/statusboard/* allows anonymous writes with a spoofable actor; POST /tak/config re-targets TAK, /tak/ping works as a port scanner and /tak/push-cot sends any CoT. Pollers keep each login alive for its full 4 hours. Critical if the /wmirs-auth path the CloudTAK plugins call is reachable from the internet.",
+      "fix": "Issue a server-side HttpOnly session at login tied to the CAPID, remove the capid parameter and the global active CAPID, and put an auth dependency on every router (admin-only for config and CAPWATCH sync). Limit CORS to the frontend origin, bind to 127.0.0.1 behind a TLS proxy, cap list limits, allowlist CoT types and stop pollers refreshing last_used.",
+      "id": "S7",
+      "location": "backend/main.py:471 (_get_client) for every /wmirs/*, /tak/push* and status-board SSE route (426-1086); sync/engine.py:43 global CAPID for /api/*; main.py:139 CORS *; main.py:929-1086 TAK controls; main.py:1360-1477, 1654-1665 and statusboard/router.py:85-200 open data routes; docker-compose.yml publishes 8000 and 3000 on all interfaces",
+      "repo": "WMIRS-Auth",
+      "severity": "high",
+      "status": "open",
+      "title": "The API has no authentication, and ?capid= picks whose eServices session is used"
+    },
+    {
+      "category": "mfa-bypass",
+      "created": 1796251708692,
+      "evidence": "/auth/login, /auth/verify and /api/auth/login generate a code from the server's seed when the caller sends none, so knowing the password is enough. docker inspect shows both values (env_file). TACTICS High_Fixes accepts /auth/verify as login, so one password gives WMIRS plus TACTICS admin with no second factor. /auth/verify also saves the session although its docstring says it doesn't.",
+      "fix": "Remove the env-seed fallback from every user-facing route, use a low-privilege service account whose secrets live in a secret store, refuse totp_secret/totp_uri in API requests, and make /auth/verify stop saving sessions.",
+      "id": "S8",
+      "location": "statusboard/service.py:44-46; backend/main.py:155-156, 251-258, 300-307, 1174-1181; TACTICS-WMIRS branch High_Fixes accounts/backends.py:33-35",
+      "repo": "WMIRS-Auth",
+      "severity": "high",
+      "status": "open",
+      "title": "Service-account password and TOTP seed in .env are used to fill in missing MFA codes"
+    },
+    {
+      "category": "auth-bypass",
+      "created": 1796251708693,
+      "evidence": "No session check: /admin/status even confirms which CAPID is an admin. /admin/credentials/send returns the TAK enrollment URL and QR in its response and emails unescaped HTML to recipients the caller chooses. TAK Portal is called with forged x-authentik-* admin headers, and smtplib.starttls() without a context skips certificate checks. Critical if deployed.",
+      "fix": "Don't merge as written. Use session auth, a real TAK Portal API credential over TLS, starttls(context=ssl.create_default_context()) and html.escape on email fields.",
+      "id": "S9",
+      "location": "branch claude/loving-goldberg-B96hX: backend/main.py:860 (_require_admin), :891, :956; data/whitelist.json; admin/tak_portal.py:34-41; admin/email_sender.py:50-51, 120",
+      "repo": "WMIRS-Auth",
+      "severity": "high",
+      "status": "open",
+      "title": "Branch loving-goldberg: admin and TAK Portal API trusts ?capid= against a committed whitelist"
+    },
+    {
+      "category": "mission-data",
+      "created": 1796251708694,
+      "evidence": "The database holds 57 missions, 15 air sorties, 6 ground sorties and sync history (names, locations, dates, tail numbers, call signs). interface.log holds the operator's CAPID, mission IDs and local paths, and keeps getting re-committed although logs/ and data/ are in .gitignore.",
+      "fix": "git rm --cached both files, purge history including the magical-cannon branch, and use synthetic fixtures for tests.",
+      "id": "S10",
+      "location": "data/wmirs.db (added 48577ce, 2026-06-05; still at the tip of origin/claude/magical-cannon-hFiT6); logs/interface.log tracked on main and branches",
+      "repo": "WMIRS-Auth",
+      "severity": "high",
+      "status": "open",
+      "title": "Real WMIRS mission data and an operator log are committed"
+    },
+    {
+      "category": "capture-file",
+      "created": 1796251708695,
+      "evidence": "Besides the S2 password, the captures include eServices logins with the MFA codes used, TAK Portal enroll-QR and preference-QR responses (tak:// enrollment links), an Authentik outpost token with no expiry claim, a TAK Portal user creation, and WMIRS mission, sortie and file pages.",
+      "fix": "Delete the repo (or purge every HAR), revoke or re-issue any TAK Portal enrollment links and users created in these captures, and keep captures out of git (*.har in .gitignore plus the pre-commit hook in SECURITY-PRACTICES.md).",
+      "id": "S11",
+      "location": "Repo root, 16 .har files captured 2026-05-26 to 06-05, e.g. QR Code HAR.har, Scan QR - User Creation Portal.har, create group & create user.har, www.capnhq.gov*.har, WMIRS-MissionHAR.har, Upload&DeleteFileFromWMIRS.har",
+      "repo": "WMIRS_HAR_Files",
+      "severity": "high",
+      "status": "open",
+      "title": "HAR captures hold TAK Portal enrollment data, login traffic and mission pages"
+    },
+    {
+      "category": "mission-data",
+      "created": 1796251708696,
+      "evidence": "24 missions on the Current Missions page; a mission edit page with 2 wing staff contacts; the Mission Resources page with about 125 CAPIDs and member names; a channel plan; signin.har has the eServices home page and an already-used TOTP code.",
+      "fix": "Replace with synthetic samples, purge history including branches, and add *.har and saved-page patterns to .gitignore.",
+      "id": "S12",
+      "location": "HEAD: WMIRS 2.0 - Current Missions.html, Ground Sortie List.html, Civil Air Patrol - WMIRS_ Air Sortie List.html (+ .png and _files), MissionDetails-GroundSorties-MissionDetails.har, signin.har; history ded9366: ILWG-WMIRS-NewAdditions/*.html (Channel Plan, Comm Log, Facilities, Status Board, Unit Log); branch WMIRSFormattingUpdate fa26443: WMIRS - Mission Resources.html",
+      "repo": "ILWG-WMIRS",
+      "severity": "high",
+      "status": "open",
+      "title": "Saved WMIRS pages and HARs with mission and member data are committed"
+    },
+    {
+      "category": "pii",
+      "created": 1796251708697,
+      "evidence": "3 users (2 superusers) with PBKDF2 hashes, a non-expiring DRF token belonging to a superuser, 539 qualification rows covering 122 CAPIDs and names, and 3 personnel sign-ins with phone, emergency contact and date of birth. It is tracked even though *.sqlite3 is in .gitignore.",
+      "fix": "Revoke the token, rotate both superuser passwords on any server that used this database, git rm --cached, purge history in both repos, and switch to synthetic fixtures.",
+      "id": "S13",
+      "location": "db.sqlite3 on main in TACTICS-WMIRS and TACTICS-Server-Offline; High_Fixes re-committed it with 2 more accounts",
+      "repo": "TACTICS-WMIRS",
+      "severity": "high",
+      "status": "open",
+      "title": "Committed db.sqlite3 holds accounts, a superuser API token and member PII"
+    },
+    {
+      "category": "config",
+      "created": 1796251708698,
+      "evidence": "The committed key signs sessions and password-reset tokens, so anyone with the repo can forge them on a server using it. DEBUG shows tracebacks and settings and makes Django serve /media/ without login.",
+      "fix": "Load SECRET_KEY from the environment and generate a new one, default DEBUG to False, and set ALLOWED_HOSTS to the real host names.",
+      "id": "S14",
+      "location": "tactics/settings.py:6 (SECRET_KEY), :8 (DEBUG=True), :10 (ALLOWED_HOSTS='*') in TACTICS-WMIRS and TACTICS-Server-Offline",
+      "repo": "TACTICS-WMIRS",
+      "severity": "high",
+      "status": "open",
+      "title": "Django SECRET_KEY is committed, DEBUG is on and any Host is accepted"
+    },
+    {
+      "category": "transport",
+      "created": 1796251708699,
+      "evidence": "The documented server URL is http://<LAN-IP>:8000; username and password are POSTed and Authorization: Token is sent on every call without TLS. The password is saved in tactics_prefs for silent re-login, and the contract asks for non-expiring tokens. Anyone on the field Wi-Fi can capture both.",
+      "fix": "Serve TACTICS over HTTPS (local CA, or self-signed plus a pin field in the plugin), reject http:// URLs, stop storing the password (expiring token with refresh, re-prompt when it lapses) and expire tokens on the server.",
+      "id": "S15",
+      "location": "app/src/main/res/values/strings.xml:15; ui/TacticsMainView.java:313-326; prefs/TacticsPreferences.java:100-101; TACTICS_PLUGIN_SERVER_CONTRACT.md:10, 678-681",
+      "repo": "TACTICS-ATAK_Plugin",
+      "severity": "high",
+      "status": "open",
+      "title": "Plugin logs in over plain HTTP and stores the password on the device"
+    },
+    {
+      "category": "injection",
+      "created": 1796251708700,
+      "evidence": "agency_name, agency_poc_name and tak_url go unvalidated into sed -i \"s|…|${VAR}|g\"; a crafted value runs GNU sed's e command (verified with a harmless marker). The same values land unescaped in public stream pages and tak_url becomes an iframe src. /create, /delete and /resend take cookie-authenticated POSTs with no CSRF token or Origin check, so a page the admin visits can trigger it. Root on VISTA then reaches the TAK Server (S57).",
+      "fix": "Do the templating in Python with html.escape and never put input into a sed program; allowlist names by regex and require tak_url to be https:// on an allowed host. Add CSRF tokens and an Origin check, set SESSION_COOKIE_SAMESITE='Strict' and SESSION_COOKIE_SECURE=True, and run the service as a non-root user.",
+      "id": "S16",
+      "location": "admin/create-stream.sh:80, 90, 96 (infratak-module branch :108, 118, 124), input from admin/app.py:166-190; CSRF: admin/app.py:102-147, 162, 211, 267; gunicorn User=root at install.sh:628",
+      "repo": "VISTA_Server",
+      "severity": "high",
+      "status": "open",
+      "title": "Admin form values reach sed as a program: root command execution and stored XSS, reachable by CSRF"
+    },
+    {
+      "category": "authorization",
+      "created": 1796251708701,
+      "evidence": "The viewer account (README: 'ATAK clients and browser viewers') has publish, read and playback on every path, and overridePublisher is on. Two test accounts are also all-path, and each agency's credential is used for both viewing and publishing. A viewer can kick the aircraft's feed and push their own video into any agency's stream.",
+      "fix": "Give viewers read/playback only, scoped to tak/<ACR> and delayed/<ACR>; issue separate publish credentials limited to live/<ACR>; set overridePublisher: no.",
+      "id": "S17",
+      "location": "install.sh:405-414; mediamtx.yml:54-108, 503",
+      "repo": "VISTA_Server",
+      "severity": "high",
+      "status": "open",
+      "title": "The shared viewer account can publish to and hijack every stream"
+    },
+    {
+      "category": "transport",
+      "created": 1796251708702,
+      "evidence": "RTSP encryption is off with Basic auth, RTMP has no TLS, SRT has no passphrase and WebRTC encryption is off (the README says HTTPS). Each stream's password is also set as that agency's TAK user password, so a passive listener on field Wi-Fi or LTE gets video plus WebTAK access to the VideoStream group.",
+      "fix": "Enable RTSPS/RTMPS with the Let's Encrypt cert (encryption: strict), turn on webrtcEncryption, add SRT passphrases, and issue separate TAK credentials.",
+      "id": "S18",
+      "location": "install.sh:457-475, 500-514; mediamtx.yml:258, 282, 293, 371; create-stream.sh:214-221",
+      "repo": "VISTA_Server",
+      "severity": "high",
+      "status": "open",
+      "title": "Streams use plaintext transport with Basic auth, and the stream password is also the TAK account password"
+    },
+    {
+      "category": "credential-exposure",
+      "created": 1796251708703,
+      "evidence": "In server mode the advertised URL is rtsp|rtmp://user:pass@host…, sent in <__video url> and ConnectionEntry about every 3 s and POSTed to /Marti/vcm. Network-camera URLs are advertised as typed, and the UI tells users to put user:pass in them. Anyone in the same groups, federation partners, mesh multicast listeners and TAK Server history get publish and camera admin credentials.",
+      "fix": "Strip user:pass before building CoT or the feed entry, give viewers separate read-only credentials, strip credentials from networkCameraUrl, and rotate credentials already used. The unmerged branch claude/icu-feed-url-parsing-6muccs only fixes ConnectionEntry, not url.",
+      "id": "S19",
+      "location": "ATAK5.x/app/src/main/java/com/atakmap/android/icu/serve/MediaServerConfig.java:75-89, ICUVideoDropDownReceiver.java:904-918, share/SelfMarkerFov.java:229-246, share/VideoConnectionPublisher.java:57-60 (same lines in the 5.6, 5.7 and 5.8 trees)",
+      "repo": "TAK-PluginSuite-ATAK_ICU",
+      "severity": "high",
+      "status": "open",
+      "title": "Media-server and camera credentials are broadcast in every self-position CoT and the TAK feed list"
+    },
+    {
+      "category": "network-service",
+      "created": 1796251708704,
+      "evidence": "ServerSocket(8554) listens on all interfaces including IPv6 and cellular, ignores the path and needs no auth; it serves video, mic audio (on by default) and KLV position. Integer.parseInt on client_port or trackID throws NumberFormatException outside the IOException catch, killing ATAK mid-incident. Request size, thread count and socket timeouts are unbounded.",
+      "fix": "Listen only on the chosen LAN/mesh interface, require Digest auth or an unguessable per-broadcast path token, warn when the only route is cellular, catch RuntimeException per client, validate ports (1-65535) and trackID, and add timeouts, request caps and a bounded client pool.",
+      "id": "S20",
+      "location": "ATAK5.x/…/icu/serve/RtspServer.java:72, 79, 164-176, 183-215, 405-407; selected at ICUVideoDropDownReceiver.java:557; util/NetworkUtils.java:22-40",
+      "repo": "TAK-PluginSuite-ATAK_ICU",
+      "severity": "high",
+      "status": "open",
+      "title": "On-device RTSP server is unauthenticated, and one malformed request crashes ATAK"
+    },
+    {
+      "category": "tls",
+      "created": 1796251708705,
+      "evidence": "'Allow self-signed' defaults to on, which accepts any certificate and any hostname; the WinTAK callback returns true. The feed token sits in the URL path. Anyone on path can steal the token, inject fake plume or blast zones, or return a crafted mission package from /export/tak-dp.",
+      "fix": "Default it to off, replace trust-all with a pinned certificate/SPKI the operator confirms on first connect (keep hostname checks), refuse http://, and protect the WinTAK token with DPAPI.",
+      "id": "S21",
+      "location": "default branch claude/fervent-heisenberg-rfawic: ATAK5.{6,7}/…/wmdplotter/WmdPlotterClient.java:201, 230-249; WmdPlotterDropDownReceiver.java:109; WinTAK5.{6,7}/Services/SettingsStore.cs:16; Services/WmdPlotterClient.cs:58",
+      "repo": "TAK-PluginSuite-WMD_Plotter",
+      "severity": "high",
+      "status": "open",
+      "title": "Trust-all TLS is on by default in the ATAK and WinTAK clients"
+    },
+    {
+      "category": "hardcoded-credential",
+      "created": 1796251708706,
+      "evidence": "centos.sh creates OS user atak, tells you to set a documented password and adds it to wheel; sshd is enabled, so any host built this way allows SSH to root. create.sh zips each member's client .p12, the CA file and the default cert password to /var/www/html/<CAPID>.zip, and 6-digit CAPIDs are guessable. webui.sh has an unauthenticated issuance endpoint (not wired in).",
+      "fix": "On hosts built with these scripts: lock the atak account, remove it from wheel and disable SSH password login; delete *.zip from web roots and revoke the certificates issued. Use TAK Server's own certificate enrollment instead.",
+      "id": "S22",
+      "location": "centos-install/centos.sh:33-48; centos-install/depend-rpm.sh:77-82; Package-Creation/create.sh:113-136; Package-Creation/variable.sh:15-20; Package-Creation/webui.sh:14-24",
+      "repo": "TAKSERVER-INSTALL",
+      "severity": "high",
+      "status": "open",
+      "title": "Installers create a sudo user with a published password and put member certificate zips in the web root"
+    },
+    {
+      "category": "data-exposure",
+      "created": 1796251708707,
+      "evidence": "Logged CoT is copied to /var/www/html; team leader names, CAPIDs and mission/sortie numbers go to ArcGIS layers created with share(everyone=True). History shows the pipeline pointed at a partner agency's TAK server, writing its CoT to a public CSV and a public layer. Whether it ran is unknown.",
+      "fix": "Search the ArcGIS org for public items and unshare or delete them, check the web roots, and tell the partner server's owner if their data was published. Default new layers to private.",
+      "id": "S23",
+      "location": "json-flows/*.json; python-files/copy-cot-intake.py:6-7, cot-csv.py:93-94, csv-cot.py:42-46, 78, csv-kml.py:57-63, 118; feature-layer/f-layer-push.py:31; scripts/ubuntu/arcgis.sh:172 (and the other arcgis*.sh); history 74e1689, e242e90, d63662a",
+      "repo": "TeamAwearnessKit-Esri-Integration",
+      "severity": "high",
+      "status": "open",
+      "title": "The pipeline publishes TAK CoT and member PII to the internet, including a partner agency's feed"
+    },
+    {
+      "category": "privilege-escalation",
+      "created": 1796251708708,
+      "evidence": "console/ is root:<console group> mode 2770 (not sticky), so protected_symlinks doesn't apply. Root opens <id>.res.tmp with O_CREAT|O_TRUNC and no O_NOFOLLOW, chgrps and renames it, and the answer echoes the request's action. A compromised console user can point .res.tmp at the update job script and get root on the next update, defeating the non-root console design.",
+      "fix": "Write with mkstemp or O_CREAT|O_EXCL|O_NOFOLLOW, fchown the open file, refuse any existing *.tmp, put answers/logs/view.json in a root-owned 0750 folder the console can only read, and allow only [a-z]+ actions (or stop echoing action).",
+      "id": "S24",
+      "location": "infratak/crowdcad_infratak.py:74-83 (_write_console_file), called as root from infratak/crowdcad_admin.py:404 and :440; same pattern at crowdcad_infratak.py:825, 848",
+      "repo": "TAK-PluginSuite-CrowdCAD",
+      "severity": "high",
+      "status": "open",
+      "title": "Root helper follows symlinks in the folder the console writes requests to (tracker R43 boundary)"
+    },
+    {
+      "category": "xss",
+      "created": 1796251708709,
+      "evidence": "?error= is written unescaped into an HTML page on the CloudTAK origin, where the JWT lives in localStorage, so one click hands over any CloudTAK session including admins. The callback needs no login and saves tokens under whichever user the state belongs to, so an attacker can get a victim's ArcGIS tokens (with a 2-week refresh token) linked to the attacker's account.",
+      "fix": "Return fixed error text and log details server-side, escape all output and add a strict CSP. Bind state to an HttpOnly SameSite cookie, or finish sign-in with an authenticated call that checks the user.",
+      "id": "S25",
+      "location": "branch claude/arcgis-oauth-credential-sharing-2by84y: CloudTAK/server/plugin-esri-dashboard.ts:631, 635, 689 (same bug at :485, 535 on esri-sso-dashboard-filter-eimjnx); :580-606, 620-685",
+      "repo": "TAK-PluginSuite-EsriDashboard",
+      "severity": "high",
+      "status": "open",
+      "title": "OAuth callback has a reflected XSS and isn't bound to the browser that started sign-in"
+    },
+    {
+      "category": "token-leak",
+      "created": 1796251708710,
+      "evidence": "The token is attached when the received file marks a layer private. Mission Package shares skip the consent prompt, and a pli_endpoint payload repoints PLI so sendPliUpdate sends token, callsign, UID and position every 30 s with no host check. WinTAK 5.7 auto-imports *.featurelinkshare from attachments with no prompt or UrlGuard. TAKX lets an imported config change the stored portal (the refresh token is POSTed there) and keeps the refresh token in plaintext.",
+      "fix": "Send the token only when holdsCredentialsFor passes (as CloudTAK's C-33 fix does), route package imports through the consent prompt, never auto-apply a PLI endpoint, never change a stored session's portal, port WinTAK 5.6's prompt and UrlGuard to 5.7, and keep tokens in the OS keystore.",
+      "id": "S26",
+      "location": "ATAK (all branches; dev lines): FeatureLinkDropDownReceiver.java:1949-1950, 2565, 2625, 2712-2740, 2861-2875, 2907; DisplayConfig.java:122. WinTAK5.7/ViewModels/FeatureLinkDockPane.cs:576-592, 636, 660, 787; Services/ArcGisFeatureService.cs:79, 118. TAKX (dev): FeatureLinkController.java:298-300, 560-580, 821-835; ArcGISAuthManager.java:67-79; SettingsStore.java:132-143",
+      "repo": "TAK-PluginSuite-FeatureLink",
+      "severity": "high",
+      "status": "open",
+      "title": "Shared configs make ATAK, WinTAK 5.7 and TAKX send the ArcGIS token to a host the sender picks"
+    },
+    {
+      "category": "hardening-gap",
+      "created": 1796251708711,
+      "evidence": "Verified on main: the IMPORT_CONFIG receiver is exported with no permission, featurelink://import?config= applies a config without asking, the refresh token is stored in plaintext, OAuth has no state, the auth code goes out in an implicit broadcast and URLs with &token= are logged. main's relay page also posts the auth code to an origin taken from state (dev fixed it in a3f43d3).",
+      "fix": "Fast-forward main to dev, confirm which branch GitHub Pages builds the relay from, and never release from main until it matches dev.",
+      "id": "S27",
+      "location": "main: FeatureLinkMapComponent.java:52-57; FeatureLinkDropDownReceiver.java:1269, 2214-2220; ArcGISAuthManager.java:41-55, 82-87; ArcGISRestClient.java:712, 770; docs/featurelink-oauth-relay.html:15-18",
+      "repo": "TAK-PluginSuite-FeatureLink",
+      "severity": "high",
+      "status": "open",
+      "title": "main, the public default branch, has none of dev's ATAK hardening"
+    },
+    {
+      "category": "dependency",
+      "created": 1796251708712,
+      "evidence": "The four critical ones (image-optimizer RCE via sharp/libheif, Windows-hosted RCE, middleware auth bypass) likely don't apply: no next/image, no sharp in the lockfile, no middleware, Linux container. The DoS, cache-poisoning and rewrite request-smuggling ones do, and the app proxies /api/* through a rewrite.",
+      "fix": "Upgrade to Next.js 15.5.28+ (or 16.4.1+), re-test the /api rewrite, and turn on Dependabot for the repo.",
+      "id": "S28",
+      "location": "package.json / package-lock.json (next 14.2.5)",
+      "repo": "ILWG-WMIRS",
+      "severity": "medium",
+      "status": "open",
+      "title": "Next.js 14.2.5 has 38 advisories, and 14.x gets no more fixes"
+    },
+    {
+      "category": "settings",
+      "created": 1796251708713,
+      "evidence": "The API reports Dependabot alerts disabled everywhere, so the CVEs in this scan were never raised. Code scanning is not enabled, and secret-scanning status couldn't be read with this session's access.",
+      "fix": "Turn on Dependabot alerts and security updates (Settings → Code security, or account-wide under Settings → Code security and analysis), add the dependabot.yml from SECURITY-PRACTICES.md §8.5, and turn on secret scanning and push protection where the plan allows.",
+      "id": "S29",
+      "location": "Settings → Code security on all 49 repos checked (public and private)",
+      "repo": "jpat-12 (all repos)",
+      "severity": "medium",
+      "status": "open",
+      "title": "Dependabot alerts and security updates are off on every repo"
+    },
+    {
+      "category": "settings",
+      "created": 1796251708714,
+      "evidence": "Every public repo's default branch is unprotected, so a stolen token or a mistaken force-push rewrites history with no review.",
+      "fix": "Add a ruleset to each public repo: block force-push and deletion of the default branch and require the security workflow to pass. Consider GitHub Pro if the private TAK repos should get the same.",
+      "id": "S30",
+      "location": "Branch protection / rulesets on all 17 public repos; private repos return 'Upgrade to GitHub Pro' (not available on Free)",
+      "repo": "jpat-12 (all repos)",
+      "severity": "medium",
+      "status": "open",
+      "title": "No public repo protects its default branch"
+    },
+    {
+      "category": "signing",
+      "created": 1796251708715,
+      "evidence": "The keystores are copies of the SDK sample keystore (well-known alias and password) and the release signingConfig uses them, so anyone can sign an APK that installs as an update over these plugins. atak-gradle-takdev.jar is TPC-licensed SDK tooling (Prime Directive 2).",
+      "fix": "Sign releases from a private keystore supplied through local.properties or CI secrets (or rely on TAK.gov signing), delete the committed keystores and jars, and load takdev from the SDK path.",
+      "id": "S31",
+      "location": "FeatureLink: ATAK5.{6,7}/app/featurelink.keystore, ATAK5.{6,7}/app/build.gradle:122-131, .gitignore:82, 88 (un-ignores them), ATAK5.{6,7}/buildtools/atak-gradle-takdev.jar; WMD_Plotter: ATAK5.{6,7}/app/wmdplotter.keystore, build.gradle:122-131, buildtools/atak-gradle-takdev.jar",
+      "repo": "TAK-PluginSuite-FeatureLink",
+      "severity": "medium",
+      "status": "open",
+      "title": "Release builds are signed with the public ATAK SDK sample keystore, and SDK tooling is committed"
+    },
+    {
+      "category": "license",
+      "created": 1796251708716,
+      "evidence": "main.jar is license-restricted and not redistributable; the build folder includes the takdev debug keystore; settings.local.json holds a local Windows path.",
+      "fix": "git rm --cached these paths, add them to .gitignore, and purge history.",
+      "id": "S32",
+      "location": "app/libs/main.jar; app/build/ (262 files incl. app/build/android_keystore and a debug APK); local.properties; .gradle/; .idea/; .claude/settings.local.json",
+      "repo": "TACTICS-ATAK_Plugin",
+      "severity": "medium",
+      "status": "open",
+      "title": "ATAK SDK main.jar, build output and local config are committed"
+    },
+    {
+      "category": "guardrail",
+      "created": 1796251708717,
+      "evidence": "Staged mode greps the working-tree file, not the staged content; --diff-filter=ACM skips renames (git mv a.txt key.p12 passes); no -z, so quoted paths dodge the regexes; *.md, *.example* and *SECURITY* paths are never scanned (case-insensitive in PS1). It misses Groovy storePassword/keyPassword, unquoted KEY=value, env-var defaults, TOTP seeds, recovery codes, archives and .db/.sqlite files.",
+      "fix": "Replace it with the gitleaks-based hook and config in SECURITY-PRACTICES.md §8.1-8.2 (tested against the leaks this scan found), and keep the CI job as the backstop.",
+      "id": "S33",
+      "location": "scripts/preflight-secret-scan.sh:19, 59-61; scripts/preflight-secret-scan.ps1:18, 45 (same scripts in TAK-Service-CAD and DispatchTAK)",
+      "repo": "TAK-Template-AgentWorkspace",
+      "severity": "medium",
+      "status": "open",
+      "title": "The template's pre-commit secret scan lets common leaks through"
+    },
+    {
+      "category": "guardrail",
+      "created": 1796251708718,
+      "evidence": "The hook runs python3, and many Windows installs only have python/py, so it exits with a non-2 code and lets every call through. The Grep tool isn't covered; the deny list lacks .env.*, credentials.json, CoreConfig.xml, *.crt and signing.properties; git commit -n and -c core.hooksPath slip past; git add -f is auto-allowed; any path containing 'example' is whitelisted; the guard doesn't protect settings.json, itself or .git/hooks.",
+      "fix": "Fail closed when the interpreter is missing, cover Grep, add the missing patterns, block -n/--no-verify/core.hooksPath/add -f, narrow EXAMPLE_OK to *.example files, and deny edits to the guard, settings.json and .git/hooks.",
+      "id": "S34",
+      "location": "scripts/agent-guard.py:41 (EXAMPLE_OK), :53; the Bash(git add:*) allow rule",
+      "repo": "TAK-Template-AgentWorkspace",
+      "severity": "medium",
+      "status": "open",
+      "title": "The agent guard can be bypassed"
+    },
+    {
+      "category": "ci",
+      "created": 1796251708719,
+      "evidence": "Every repo created from the template inherits tag-pinned actions; a moved or hijacked tag runs new code with the job's token. checkout also keeps the token in .git/config by default.",
+      "fix": "Use the security.yml in SECURITY-PRACTICES.md §8.4 (actions pinned to full SHAs, permissions: {}, persist-credentials: false) and let Dependabot bump the SHAs.",
+      "id": "S35",
+      "location": ".github/workflows/secret-scan.yml (gitleaks-action@v2, actions/checkout by tag)",
+      "repo": "TAK-Template-AgentWorkspace",
+      "severity": "medium",
+      "status": "open",
+      "title": "Template CI pins actions by tag, not commit SHA"
+    },
+    {
+      "category": "cot-trust",
+      "created": 1796251708720,
+      "evidence": "Every __iucad_incident event and CrowdCAD's t-x-crowdcad-roster is applied with no check that it came from the bridge or dispatcher. 'Newest wins' trusts the sender's own updated time, so a forged copy dated in the future sticks until ATAK restarts; a forged CLOSED copy removes the incident. Any TAK user sharing a group with the medics can close, move or reprioritize calls and trigger assignment alarms.",
+      "fix": "Accept incident and roster events only from configured bridge/dispatcher UIDs, reject or clamp updated times more than a small margin ahead of local time, and give dispatch a force-refresh.",
+      "id": "S36",
+      "location": "IU ATAK5.6-Eventcad: eventcad/IncidentDetailHandler.java:47-62, model/IncidentBoard.java:37, MainPane.java:183; CrowdCAD atak: IncidentHandler.java:49-80, model/Board.java:49, UnitIdentity.java:58-80",
+      "repo": "TAK-PluginSuite-IndianaUniversity",
+      "severity": "medium",
+      "status": "open",
+      "title": "Dispatch CoT is accepted from any sender (also in CrowdCAD's ATAK plugin)"
+    },
+    {
+      "category": "token-leak",
+      "created": 1796251708721,
+      "evidence": "A scanned link containing 'featureserver', or any dataSources[].url in a project, becomes the layer URL, and the token is appended as &token= on every capture or sync with no https or host check. Someone who gets a responder to scan their QR gets the org token plus capture locations.",
+      "fix": "Attach the token only to https hosts on an allowlist (arcgis.com plus the org's portal and federated servers), send it in X-Esri-Authorization or the POST body, and ask before using the token with a new host.",
+      "id": "S37",
+      "location": "qc/ArcGisQuickCaptureClient.java:32, 104, 151, 241; qc/QuickCaptureProject.java:33, 77-81; FieldTakDropDownReceiver.java:155-171 (all 7 branches); ATAK-Plugin-FieldTAK_CAP_v2 branches QuickCapture-FullInt and WMIRS-Update: qc/FeatureServiceClient.java",
+      "repo": "ATAK-Plugin-QuickCapture",
+      "severity": "medium",
+      "status": "open",
+      "title": "The saved ArcGIS token goes to any host a QR code or project names"
+    },
+    {
+      "category": "privilege-escalation",
+      "created": 1796251708722,
+      "evidence": "Root opens config.json.tmp following symlinks and chowns it to crowdcad-tak; status_listen from the bridge-writable config goes unchecked into reverse_proxy; cloudtak_dir skips _SAFE_DIR and is pasted into python3 -c. The install job accepts any CloudTAK folder the console names: it writes the board and manage tokens into $CT_DIR/api/.env and, with no running CloudTAK container, runs docker compose from that folder.",
+      "fix": "Use mkstemp + O_NOFOLLOW + fchown, validate status_listen as a loopback host:port, apply _SAFE_DIR in find_cloudtak and pass $CT_DIR through argv, and require a root-owned folder that matches the running container's working-dir label (refuse instead of falling back to docker compose).",
+      "id": "S38",
+      "location": "infratak/crowdcad_infratak.py:60-71 (_write_json), :841-867; infratak/crowdcad_caddy.py:86-99, 193-218; infratak/crowdcad_admin.py:266, 328-347; cloudtak/install.sh:82, 86-107, 163-176",
+      "repo": "TAK-PluginSuite-CrowdCAD",
+      "severity": "medium",
+      "status": "open",
+      "title": "Root jobs trust files and folders that lower-privileged users control"
+    },
+    {
+      "category": "authorization",
+      "created": 1796251708723,
+      "evidence": "Every route only calls Auth.as_user and relays with the manage token; X-TAK-User is used only for logging. Field and partner accounts can create, assign or close calls and end the live event, bypassing CrowdCAD's dispatcher roles.",
+      "fix": "Gate write routes on CloudTAK admin or a configured TAK group, and have the bridge check X-TAK-User against an allowlist.",
+      "id": "S39",
+      "location": "cloudtak/server/plugin-crowdcad.ts:160-345; bridge/crowdcad_tak/api.py:75",
+      "repo": "TAK-PluginSuite-CrowdCAD",
+      "severity": "medium",
+      "status": "open",
+      "title": "Any CloudTAK login can dispatch, open and end events"
+    },
+    {
+      "category": "file-permissions",
+      "created": 1796251708724,
+      "evidence": "mkdir -p and tar czf run under umask 022 and chmod 600 comes after; the archive holds data/ tokens, the client key, pb_data patient records and credentials.json. A local user can open it mid-write and keep reading.",
+      "fix": "Set umask 077 at the top of the script and create the folder with install -d -m 700.",
+      "id": "S40",
+      "location": "infratak/crowdcad_update_job.sh:39, 46-48",
+      "repo": "TAK-PluginSuite-CrowdCAD",
+      "severity": "medium",
+      "status": "open",
+      "title": "The update backup is world-readable while it is written"
+    },
+    {
+      "category": "privilege-escalation",
+      "created": 1796251708725,
+      "evidence": "listen goes unchecked into reverse_proxy {target}, and update_public_url opens the file with open(path, 'w'), following symlinks, then chowns it. After compromising the Aleph service, a symlink to a root script turns the next heal into root.",
+      "fix": "Validate listen as a loopback host:port and write with O_NOFOLLOW + fchown (mkstemp then rename).",
+      "id": "S41",
+      "location": "infratak/aleph_caddy.py:62-63, 77, 134-147 (run as root by heal.sh:12 and install.sh:160)",
+      "repo": "TAK-PluginSuite-Aleph",
+      "severity": "medium",
+      "status": "open",
+      "title": "The root Caddy writer trusts the service-owned config.json"
+    },
+    {
+      "category": "injection",
+      "created": 1796251708726,
+      "evidence": "The regex \\S+\\.tar\\.gz lets ; and $() through, and the basename goes unquoted into bash /root/authentik-restore.sh {remote_tarball} in the new host's root shell (or locally with shell=True). Whoever controls the old Authentik host gets root on the new one.",
+      "fix": "Require ^[A-Za-z0-9._-]+\\.tar\\.gz$ and wrap every interpolated value in shlex.quote.",
+      "id": "S42",
+      "location": "migrate_authentik.py:422-428, 509, 531",
+      "repo": "InfraTAK-Module-MigrateAuthentik",
+      "severity": "medium",
+      "status": "open",
+      "title": "The old host's backup filename runs as a command on the new host"
+    },
+    {
+      "category": "transport",
+      "created": 1796251708727,
+      "evidence": "A remote target becomes http://<new-ip>:9090, so SSO passwords, cookies and tokens cross the network in clear when the hosts aren't on one LAN or VPN.",
+      "fix": "Proxy to 9443 with TLS, or require a private link and say so in the UI.",
+      "id": "S43",
+      "location": "scripts/authentik-repoint-caddy.sh:74-83, 128",
+      "repo": "InfraTAK-Module-MigrateAuthentik",
+      "severity": "medium",
+      "status": "open",
+      "title": "Caddy is repointed to a remote Authentik over plain HTTP"
+    },
+    {
+      "category": "injection",
+      "created": 1796251708728,
+      "evidence": "remarks, callsign and attachment names are pasted into the CoT template in the generated Node-RED function, so anyone who can submit the survey can add <detail> elements (fake alerts, links, spoofed contacts) to every TAK client. <fileshare senderUrl> carries ?token= with the survey token, so every receiver and TAK history gets it.",
+      "fix": "XML-escape & < > \" ' in every inserted value, and serve attachments through an authenticated proxy or a data package so the token stays on the server.",
+      "id": "S44",
+      "location": "esri.py:216, 229-237, 254-265, 299-304 (main)",
+      "repo": "infra-tak",
+      "severity": "medium",
+      "status": "open",
+      "title": "esri.py puts Survey123 answers into CoT unescaped and broadcasts the ArcGIS token"
+    },
+    {
+      "category": "supply-chain",
+      "created": 1796251708729,
+      "evidence": "PYTAK_TLS_DONT_VERIFY=1; the whole /opt/tak/certs/files folder, CA keys included, is mounted into a container that runs an unpinned pip install adsbcot; the aircraft feed is fetched over http; Docker is installed with get.docker.com | sh. Not merged.",
+      "fix": "Mount only the client cert, key and CA it needs, pin adsbcot with hashes, drop DONT_VERIFY and pass the CA, and use https.",
+      "id": "S45",
+      "location": "adsb.py:36, 162, 263, 311, 316, 370 on origin/claude/adsbcot-circle-coverage-ja2ycr (TLS-off and curl|sh also on -image-build-acmk1o and node-red-adsb-…)",
+      "repo": "infra-tak",
+      "severity": "medium",
+      "status": "open",
+      "title": "ADS-B branches turn off TLS checks and mount the CA keys into a container built from an unpinned package"
+    },
+    {
+      "category": "authorization",
+      "created": 1796251708730,
+      "evidence": "Only a login is needed for personnel sign-in/out (DOB, emergency contacts), the qualification import that overwrites the certification database, CSV export, sortie edits, ICS forms, uploads and the ArcGIS push. On High_Fixes any eServices login auto-creates a read-only account that can view everything.",
+      "fix": "Add permission_required to every view that changes data or shows PII, and create auto-provisioned accounts as inactive until an admin approves them.",
+      "id": "S46",
+      "location": "logistics/views.py (no checks), operations/views.py:104-412, planning/views.py:141-157, ics_forms/views.py, resources/views.py:53, maps/views.py; High_Fixes: accounts/backends.py:81-84 (same code in TACTICS-Server-Offline)",
+      "repo": "TACTICS-WMIRS",
+      "severity": "medium",
+      "status": "open",
+      "title": "Role permissions are defined but mostly not enforced"
+    },
+    {
+      "category": "xss",
+      "created": 1796251708731,
+      "evidence": "With DEBUG on, /media/ is served with no login and a content type from the extension, so an uploaded .html/.svg becomes stored XSS and mission files sit at guessable paths. The map renders json.dumps output with |safe inside <script> and inserts labels with innerHTML; High_Fixes copies WMIRS call signs and tail numbers into those fields.",
+      "fix": "Serve uploads through a login-checked view that forces download with nosniff, allowlist extensions, and use json_script and textContent in the map.",
+      "id": "S47",
+      "location": "tactics/urls.py:34, planning/forms.py:102, resources/forms.py, maps/views.py:33-52 (main and TACTICS-Server-Offline); High_Fixes maps/views.py:104-106, planning_map.html:657, 768, 979, 1056-1058",
+      "repo": "TACTICS-WMIRS",
+      "severity": "medium",
+      "status": "open",
+      "title": "Uploads are served without login and allow any file type; the planning map has a stored XSS"
+    },
+    {
+      "category": "abuse",
+      "created": 1796251708732,
+      "evidence": "No rate limit, and pending MFA states in _pending never expire. Anyone can credential-stuff CAP accounts through the operator's IP (causing lockouts traced to the operator) and spam SMS/email codes through /auth/mfa/select.",
+      "fix": "Rate-limit per IP and per CAPID and expire pending states.",
+      "id": "S48",
+      "location": "backend/main.py:247-420, 1171-1328; backend/auth/eservices.py:66",
+      "repo": "WMIRS-Auth",
+      "severity": "medium",
+      "status": "open",
+      "title": "Login endpoints are an unthrottled proxy to eServices"
+    },
+    {
+      "category": "transport",
+      "created": 1796251708733,
+      "evidence": "CAP passwords and TOTP codes cross the LAN in clear, and a compromise of either container is root inside it.",
+      "fix": "Put a TLS proxy in front, bind the services to 127.0.0.1, and add a non-root USER to both Dockerfiles.",
+      "id": "S49",
+      "location": "docker-compose.yml:7-8, 30-31; WMIRS-Auth and ILWG-WMIRS Dockerfiles (no USER); TACTICS WMIRS_INTERFACE_URL defaults to http://",
+      "repo": "WMIRS-Auth",
+      "severity": "medium",
+      "status": "open",
+      "title": "Logins travel over plain HTTP and the containers run as root (also ILWG-WMIRS and TACTICS)"
+    },
+    {
+      "category": "config-injection",
+      "created": 1796251708734,
+      "evidence": "When an import changes icu_video_prefs, the plugin reloads host, credentials, destination, audio and camera URL and calls startBroadcast() without the go-live confirmation (only a toast). A data package flagged to import on receipt can redirect the live camera, mic and location to another server.",
+      "fix": "If a broadcast is live and an import changes destination, host, credentials or camera URL, stop and require the operator to re-confirm with the new destination shown.",
+      "id": "S50",
+      "location": "ATAK5.x/…/icu/ICUVideoDropDownReceiver.java:486-491, 1273-1296; util/PrefImportListener.java",
+      "repo": "TAK-PluginSuite-ATAK_ICU",
+      "severity": "medium",
+      "status": "open",
+      "title": "An imported .pref file silently re-targets a live broadcast"
+    },
+    {
+      "category": "transport",
+      "created": 1796251708735,
+      "evidence": "No RTSPS/RTMPS on ATAK, and the password is sent as Basic when the server doesn't ask for Digest. On WinTAK, UseTls and CertificatePath are saved but never read; FFmpeg gets no -tls_verify/-ca_file (its default is no verification) and RTMP/SRT credentials ride in the URL.",
+      "fix": "Add RTSPS/RTMPS with hostname verification and never send Basic without TLS; on WinTAK pass -tls_verify 1 -ca_file and refuse to start when 'Use TLS' is ticked with a non-TLS scheme.",
+      "id": "S51",
+      "location": "ATAK: serve/rtsp/RtspPusher.java:108, 121-131; serve/rtmp/RtmpPublisher.java:93. WinTAK: WinTAK/Models/AppSettings.cs:23-24; WinTAK/Services/StreamingService.cs:222-246; WinTAK/SettingsWindow.xaml.cs:90-91",
+      "repo": "TAK-PluginSuite-ATAK_ICU",
+      "severity": "medium",
+      "status": "open",
+      "title": "Streams are pushed in plaintext with a Basic-auth fallback, and WinTAK's 'Use TLS' does nothing"
+    },
+    {
+      "category": "availability",
+      "created": 1796251708736,
+      "evidence": "udp://239.2.3.1:6969 is hard-coded and the URL field is ignored. That is the group every ATAK/WinTAK client uses for mesh SA, so choosing UDP pushes about 2 Mbps into every peer's CoT input, floods radio meshes and exposes the video to the segment.",
+      "fix": "Use a dedicated configurable group and port, honour the URL field, and default the multicast TTL to 1.",
+      "id": "S52",
+      "location": "ATAK_ICU WinTAK/Services/StreamingService.cs:239-241, WinTAK/SettingsWindow.xaml.cs:24; WinTAK-Plugin-VideoStream Services/StreamingService.cs:180-182",
+      "repo": "TAK-PluginSuite-ATAK_ICU",
+      "severity": "medium",
+      "status": "open",
+      "title": "WinTAK UDP mode streams video into the TAK SA multicast group (also WinTAK-Plugin-VideoStream)"
+    },
+    {
+      "category": "storage",
+      "created": 1796251708737,
+      "evidence": "MP4s with video and mic audio land in DCIM/ICU Video and are added to MediaStore, so any app with media access and cloud photo backup gets them (possibly PHI for EMS/SAR).",
+      "fix": "Store recordings in ATAK's app folder without a media scan and make gallery export an explicit choice.",
+      "id": "S53",
+      "location": "ATAK5.x/…/icu/ICUVideoDropDownReceiver.java:1015-1033, 1140",
+      "repo": "TAK-PluginSuite-ATAK_ICU",
+      "severity": "medium",
+      "status": "open",
+      "title": "ATAK recordings go to the public DCIM folder and the media scanner"
+    },
+    {
+      "category": "tls",
+      "created": 1796251708738,
+      "evidence": "The default RTMP output sends ?user=&pass= in clear; rtmps/rtsps rely on FFmpeg's no-verify default; 'Use TLS' and 'Certificate Path' are saved but never used. On VISTA those publish credentials are also TAK credentials (S18).",
+      "fix": "Make the TLS setting force a TLS scheme with -tls_verify 1 -ca_file, and warn before sending credentials over a non-TLS scheme.",
+      "id": "S54",
+      "location": "Models/AppSettings.cs:23-24, 82-105; Services/StreamingService.cs:167-186; SettingsWindow.xaml:195-200",
+      "repo": "WinTAK-Plugin-VideoStream",
+      "severity": "medium",
+      "status": "open",
+      "title": "No authenticated TLS, and the TLS settings are unused on all 13 branches"
+    },
+    {
+      "category": "tls",
+      "created": 1796251708739,
+      "evidence": "The SslStream validation callback returns true, so an on-path attacker can read and alter SA and video CoT. The repo is archived; this matters if any copy is still in use.",
+      "fix": "Validate against the TAK truststore and present a client certificate, or retire the app.",
+      "id": "S55",
+      "location": "Services/CotService.cs:55, 182-183",
+      "repo": "WinTAK-ICU_StandaloneApp",
+      "severity": "medium",
+      "status": "open",
+      "title": "TLS certificate validation is disabled for the TAK connection (archived repo)"
+    },
+    {
+      "category": "privilege-escalation",
+      "created": 1796251708740,
+      "evidence": "The root key has no command= restriction and SSH runs with StrictHostKeyChecking=no. At install the TAK root password is passed to sshpass -p and sent to whatever host answers. A VISTA compromise (S16) becomes TAK Server root.",
+      "fix": "Use a non-root TAK account with a forced-command wrapper that only runs usermod for names matching ^[A-Z0-9]{1,10}-ILWG$, pin known_hosts, and disable root password SSH.",
+      "id": "S56",
+      "location": "install.sh:194-196, 305-324; create-stream.sh:214-220; delete-stream.sh:99-105",
+      "repo": "VISTA_Server",
+      "severity": "medium",
+      "status": "open",
+      "title": "The internet-facing root service holds unrestricted root SSH to the TAK Server"
+    },
+    {
+      "category": "auth",
+      "created": 1796251708741,
+      "evidence": "/login isn't throttled; the token is compared with ==; operator tokens have no minimum length; sessions last 31 days and logout only clears the cookie; the cookie lacks Secure while port 80 serves the same hosts (no HSTS). set-admin-token.sh edits vista.env then reloads, but gunicorn keeps the old environment until restart, and FLASK_SECRET_KEY isn't rotated, so old tokens and sessions keep working.",
+      "fix": "hmac.compare_digest, login backoff, tokens of 32+ random characters, HSTS, shorter sessions, restart (not reload) on rotation, rotate FLASK_SECRET_KEY, and read the new token from stdin.",
+      "id": "S57",
+      "location": "admin/app.py:150-159; install.sh:190, 222; set-admin-token.sh:33-46",
+      "repo": "VISTA_Server",
+      "severity": "medium",
+      "status": "open",
+      "title": "Admin login and sessions are weak, and token rotation silently fails"
+    },
+    {
+      "category": "secret-handling",
+      "created": 1796251708742,
+      "evidence": "The email carries the password, an RTSP URL with it embedded and a QR of that URL, to 5 recipients including a hard-coded address; TLS depends on unconfigured ssmtp/msmtp. emails/<ACR>.txt is written with the default umask, kept after the stream is deleted, and the credentials never expire.",
+      "fix": "Deliver through a one-time link, write files with umask 077, purge them on delete, and rotate credentials per incident.",
+      "id": "S58",
+      "location": "send-credentials.py:43-51, 96-102, 224-235; create-stream.sh:246-307; delete-stream.sh:111-115",
+      "repo": "VISTA_Server",
+      "severity": "medium",
+      "status": "open",
+      "title": "Stream credentials are emailed in plaintext and left on disk"
+    },
+    {
+      "category": "token-leak",
+      "created": 1796251708743,
+      "evidence": "No equivalent of the server's isTrustedArcGisHost check; Browse searches type:\"Dashboard\" across all orgs, so a public dashboard whose layer points at an outsider's server leaks the token on every refresh. ATAK keeps access and refresh tokens in its shared preferences, readable by other plugins in the same process.",
+      "fix": "Check the host before sending the token, send it in a header, limit the search by orgid/owner, and reuse FeatureLink dev's Android Keystore token store.",
+      "id": "S59",
+      "location": "branch claude/arcgis-oauth-credential-sharing-2by84y: WinTAK Services/ArcGisDashboardClient.cs:87-93, PortalClient.cs:22-26; ATAK ArcGisDashboardClient.java:54, 78, PortalClient.java:40-46, EsriDashboardDropDownReceiver.java:694-700, 1009-1010",
+      "repo": "TAK-PluginSuite-EsriDashboard",
+      "severity": "medium",
+      "status": "open",
+      "title": "ATAK and WinTAK send the ArcGIS token to any widget's layer URL, and ATAK stores tokens in plaintext"
+    },
+    {
+      "category": "ssrf",
+      "created": 1796251708744,
+      "evidence": "layerUrl, the portal base in from-url and the portal in /oauth/start are fetched with no scheme, host or IP check, redirects are followed and errors/attributes are returned, so any CloudTAK user can probe internal services and cloud metadata.",
+      "fix": "Allow https only with a host allowlist, block private IPs after DNS resolution, and set redirect: 'manual'.",
+      "id": "S60",
+      "location": "branch claude/arcgis-oauth-credential-sharing-2by84y: CloudTAK/server/plugin-esri-dashboard.ts:79-81, 109, 147, 659, 825-827",
+      "repo": "TAK-PluginSuite-EsriDashboard",
+      "severity": "medium",
+      "status": "open",
+      "title": "The CloudTAK server fetches any URL a user supplies"
+    },
+    {
+      "category": "privacy",
+      "created": 1796251708745,
+      "evidence": "For any Import Manager item named FeatureLink*, a pli_endpoint takes effect with no check that the import was the user's choice, so the sender gets position, callsign and username every 30 s (C-33 still withholds the token). On the ingest branch, the iconset UID in a package triggers delete and re-upload with the victim's JWT.",
+      "fix": "Reject PLI changes from automatic imports, require consent, and namespace iconset UIDs.",
+      "id": "S61",
+      "location": "dev: CloudTAK/plugin/lib/importConfig.ts:119-121, importIngest.ts:86, 107; feature/cloudtak-datapackage-injest: importIngest.ts:107-125, autoIconset.ts:318-346",
+      "repo": "TAK-PluginSuite-FeatureLink",
+      "severity": "medium",
+      "status": "open",
+      "title": "CloudTAK auto-import silently repoints PLI; the ingest branch can overwrite iconsets"
+    },
+    {
+      "category": "token-leak",
+      "created": 1796251708746,
+      "evidence": "After consent, a private layer gets the token at any https host. UrlGuard checks DNS once and HttpClient resolves again (rebinding), redirects aren't re-checked and keep X-Esri-Authorization, and NAT64/6to4 addresses aren't covered.",
+      "fix": "Check the host before attaching the token, re-check every redirect hop, and connect to the IP that was checked.",
+      "id": "S62",
+      "location": "dev: WinTAK5.6/ViewModels/FeatureLinkDockPane.cs:1324, 1363, 2164-2166, 2288-2289; DialogService.cs:79-95; UrlGuard.cs",
+      "repo": "TAK-PluginSuite-FeatureLink",
+      "severity": "medium",
+      "status": "open",
+      "title": "WinTAK 5.6's consent prompt doesn't say the token will be sent, and UrlGuard has gaps"
+    },
+    {
+      "category": "exposure",
+      "created": 1796251708747,
+      "evidence": "Anyone on the internet can download every hosted APK, including TAK.gov-licensed ones, and see which plugins the org uses.",
+      "fix": "Turn auth on by default (client-cert auth in Caddy is better still), or make anonymous access an explicit opt-in with a warning.",
+      "id": "S63",
+      "location": "patches/0001-atak-plugin-repo.patch (the /repo entry in isPublicPortalBypass; PLUGIN_REPO_BASIC_AUTH_ENABLED default \"false\")",
+      "repo": "TAKPortal-Plugin-HostedATAKPlugins",
+      "severity": "medium",
+      "status": "open",
+      "title": "The device plugin repo is anonymous by default and bypasses Authentik"
+    },
+    {
+      "category": "code-injection",
+      "created": 1796251708748,
+      "evidence": "Action params are emitted raw in doc comments, so */ breaks out into Java/TS code; Vue {{ }} isn't neutralized, giving stored XSS in the generated CloudTAK plugin; commentSafe strips only \\n (CR, U+2028/2029 and javac's \\u000a still end comments); the Code panel's zip download ignores validation errors and several schema fields are unconstrained strings. A victim only has to open the file and export.",
+      "fix": "One hardened comment helper (strip [\\r\\n\\u0085\\u2028\\u2029], escape \\ for Java, or keep designer text out of comments), escape { } in Vue output, regex-constrain bind/type/visibleWhen/on fields, gate the download on validation, and add a test that plants */, CR, U+2028, \\u000a and {{ in every text field and compiles the output.",
+      "id": "S64",
+      "location": "src/emit/common.ts:46 (commentSafe); src/emit/atak/java.ts:121, 221, 222, 290, 355; src/emit/cloudtak.ts:149, 201, 390; src/emit/wintak.ts:123, 225, 445; src/emit/webtak.ts:50, 422; src/emit/takx.ts:222, 321, 416; dev: src/emit/weartak.ts:228, 468; src/data/CodePanel.vue:23-34; src/spec/schema.ts:68, 82-83, 96",
+      "repo": "TAK-Plugin-UI-Builder",
+      "severity": "medium",
+      "status": "open",
+      "title": "A crafted project file can inject code into the generated plugins"
+    },
+    {
+      "category": "secret-exposure",
+      "created": 1796251708749,
+      "evidence": "The installer bakes apiKey into the bundle served to all WebTAK users and keeps it in localStorage. The key lists streams and makes the restreamer pull arbitrary rtsp/srt/rtmp URLs (SSRF from the restreamer host).",
+      "fix": "Put a server-side proxy in front of the restreamer API and keep the key there; rotate the current key.",
+      "id": "S65",
+      "location": "install.sh:66-107; plugin/src/config.js:34",
+      "repo": "WebTAK-Plugin-VideoViewer",
+      "severity": "medium",
+      "status": "open",
+      "title": "One restreamer API key is shipped to every WebTAK client"
+    },
+    {
+      "category": "opsec",
+      "created": 1796251708750,
+      "evidence": "Real stream, restreamer, operator and portal host names map the wing's infrastructure, and the HLS proxy is described as 'no auth, CORS *'.",
+      "fix": "Replace with example.org placeholders, take real hosts from config at install time, and verify the proxy actually enforces auth.",
+      "id": "S66",
+      "location": "VideoViewer: config.js:15-20, restreamer.js:6, 46, ui.js:126, 140, install.sh:58, README.md:64, demo/standalone.html:54; TAK-PluginSuite-Aleph: ApiAndAreaTest.java:59, service/tests/test_infratak_install.py:67-70, README.md:147; InfraTAK-Plugin-TAKRestreamerQRCodes: index.html:45, README.md:11, install.sh:6 (older TAK host in c65e828)",
+      "repo": "WebTAK-Plugin-VideoViewer",
+      "severity": "medium",
+      "status": "open",
+      "title": "Production hostnames and a 'no auth' endpoint are published in public repos"
+    },
+    {
+      "category": "file-exposure",
+      "created": 1796251708751,
+      "evidence": "WEBROOT and the DB path both default to '.', so python3 server.py in the checkout exposes /tracker.db, /config.env and /.git/ without auth, even with a password set. The deploy.sh layout avoids it.",
+      "fix": "Serve only / and /index.html (or a dedicated static folder), and keep the DB and config outside the web root.",
+      "id": "S67",
+      "location": "server.py:54, 385-409; db.py:21-22",
+      "repo": "Personal-Project-Tracker",
+      "severity": "medium",
+      "status": "open",
+      "title": "The static handler serves the database, config and .git when run from the checkout"
+    },
+    {
+      "category": "auth",
+      "created": 1796251708752,
+      "evidence": "A blank TRACKER_PASSWORD leaves the board and API open on 0.0.0.0; failed logins aren't throttled.",
+      "fix": "Refuse to start without a password (or bind 127.0.0.1 when none is set) and add per-IP login backoff.",
+      "id": "S68",
+      "location": "server.py:208-210",
+      "repo": "Personal-Project-Tracker",
+      "severity": "medium",
+      "status": "open",
+      "title": "The board fails open when no password is set, and login has no rate limit"
+    },
+    {
+      "category": "exposure",
+      "created": 1796251708753,
+      "evidence": "The scripts point users to http://IP:1880 with no adminAuth, and the editor runs as root, which is root code execution plus access to the TAK client key for anyone who reaches it.",
+      "fix": "Enable adminAuth, bind to localhost behind TLS, run as a dedicated user, and set verifyservercert:true with the TAK CA.",
+      "id": "S69",
+      "location": "service-files/node-red.service:11; scripts/ubuntu/initial.sh:345 and scripts/rpm/initial.sh; CoT-Generation-Broadcast history 1bd22f3..4b30798 (ufw allow 1880); flows such as CoT-Pull-Flow.json:107 (verifyservercert:false)",
+      "repo": "TeamAwearnessKit-Esri-Integration",
+      "severity": "medium",
+      "status": "open",
+      "title": "Node-RED editor runs as root without a login, and flows skip TAK certificate checks (also CoT-Generation-Broadcast)"
+    },
+    {
+      "category": "secret-handling",
+      "created": 1796251708754,
+      "evidence": "The scripts echo the ArcGIS password and write it into root-run .py files; arcgis-nc.sh makes that folder world-writable, so any local user can edit code root runs. cot-gen writes an unencrypted Survey123 client key to /opt.",
+      "fix": "Read secrets from a root-only env file, never echo them, keep script folders root-owned 0755, and protect keys with 0600 permissions.",
+      "id": "S70",
+      "location": "scripts/*/arcgis.sh:39, 86, 147; scripts/ubuntu/arcgis-nc.sh:93; CoT-Generation-Broadcast centos.sh:251-255, ubuntu.sh:209-213 (and admin.p12 in b0822b5)",
+      "repo": "TeamAwearnessKit-Esri-Integration",
+      "severity": "medium",
+      "status": "open",
+      "title": "Keys and the ArcGIS password are stored insecurely, and a world-writable folder allows local root (also CoT-Generation-Broadcast)"
+    },
+    {
+      "category": "injection",
+      "created": 1796251708755,
+      "evidence": "Anyone who can submit the survey can inject arbitrary CoT elements into TAK.",
+      "fix": "XML-escape every inserted value (or build the XML with ElementTree).",
+      "id": "S71",
+      "location": "python-files/csv-cot.py:42-60; python-files/csv-kml.py",
+      "repo": "TeamAwearnessKit-Esri-Integration",
+      "severity": "medium",
+      "status": "open",
+      "title": "Survey123 answers go into CoT and KML without XML escaping"
+    },
+    {
+      "category": "opsec",
+      "created": 1796251708756,
+      "evidence": "The .pref describes a partner agency's TAK connection with its certificate file names and certificate password; the installer joins a specific ZeroTier network; real TAK host names appear in two other public repos.",
+      "fix": "Remove them and purge history, ask the partner to rotate that certificate password, confirm the ZeroTier network is private and remove members you don't recognise.",
+      "id": "S72",
+      "location": "Package-Creation/Maps-Pref.zip → package_builder.pref (labelled at Package-Creation/setup.sh:26); centos-install/depend-rpm.sh:98; TeamAwearnessKit User Registration Interface/app.py:65; centos-scripts takserver_renewLECerts.sh at 95e0730",
+      "repo": "TAKSERVER-INSTALL",
+      "severity": "medium",
+      "status": "open",
+      "title": "Real infrastructure details are in a public repo: a partner connection package, a ZeroTier network and host names"
+    },
+    {
+      "category": "supply-chain",
+      "created": 1796251708757,
+      "evidence": "curl -s https://install.zerotier.com/ | sudo bash; AnyDesk installed for unattended access; a root password set then su; TAK Server RPMs, icons and the WebTAK manifest pulled from public Google Drive links with no checksum (and the README suggests sharing the TAK .deb publicly, which TPC licensing doesn't allow); wget --no-check-certificate.",
+      "fix": "Download TAK Server from tak.gov and verify checksums, install ZeroTier from the signed package repo, drop AnyDesk, never set root passwords in scripts, and remove --no-check-certificate.",
+      "id": "S73",
+      "location": "centos-install/depend-rpm.sh:10, 16, 47-54, 97; centos-install/centos.sh:65-66, 93-95; takserver-deb-installer/install-deb.sh:73 (OS check commented out in 9fac105)",
+      "repo": "TAKSERVER-INSTALL",
+      "severity": "medium",
+      "status": "open",
+      "title": "Installers run unverified downloads and set up remote-access tools"
+    },
+    {
+      "category": "weak-default",
+      "created": 1796251708758,
+      "evidence": "The CA, server and Let's Encrypt keystores all use the well-known TAK default password; enrollment certs last 3650 days; rm -vRf /opt/tak/certs/files deletes the CA if the script runs twice.",
+      "fix": "Prompt for or generate keystore passwords, issue certs for 1 year or less, and refuse to run when a CA already exists.",
+      "id": "S74",
+      "location": "createTakCerts.sh:79, 108, 134; takserver_createLECerts.sh:63-83",
+      "repo": "centos-scripts",
+      "severity": "medium",
+      "status": "open",
+      "title": "TAK certificate scripts use the default keystore password, 10-year certs, and wipe the CA on rerun"
+    },
+    {
+      "category": "data-exposure",
+      "created": 1796251708759,
+      "evidence": "Two Sheet IDs are published and the pipeline reads them without auth, then serves the generated CoT at /var/www/html/COT-BROADCAST.xml.",
+      "fix": "Check both sheets' sharing settings and restrict them, and serve the CoT only to TAK (not a public web root).",
+      "id": "S75",
+      "location": "csv-download.sh at 450aae4; cot-gen.zip up to 9b9eef6; README.md:13",
+      "repo": "CoT-Generation-Broadcast",
+      "severity": "medium",
+      "status": "open",
+      "title": "Mission-data Google Sheet IDs are in history and the design needs public sheets"
+    },
+    {
+      "category": "dependency",
+      "created": 1796251708760,
+      "evidence": "The CVE hits on these files (python-multipart, cryptography, pillow, waitress, requests) are only the >= minimums, so fresh installs get fixed versions, but builds aren't reproducible and a bad release installs silently.",
+      "fix": "Pin deployables with hashes (pip-compile --generate-hashes) and let Dependabot raise updates.",
+      "id": "S76",
+      "location": "WMIRS-Auth/requirements.txt (all >=); TAK-PluginSuite-Aleph/service/requirements.txt; CAP-ImageViewerDownload/requirements.txt; VISTA_Server/tests/requirements-test.txt",
+      "repo": "WMIRS-Auth",
+      "severity": "low",
+      "status": "open",
+      "title": "Python dependencies are unpinned with no lockfile (also Aleph, CAP-ImageViewerDownload, VISTA tests)"
+    },
+    {
+      "category": "dependency",
+      "created": 1796251708761,
+      "evidence": "A crafted JSON document can exhaust the parser; the input comes from each plugin's own server or files.",
+      "fix": "Bump org.json to the fixed release in each plugin.",
+      "id": "S77",
+      "location": "Gradle dependency org.json:json 20231013 (OpenAtlas) and 20240303 (Aleph, CrowdCAD, IU)",
+      "repo": "ATAK-Plugin-OpenAtlas",
+      "severity": "low",
+      "status": "open",
+      "title": "org.json has a denial-of-service advisory (also Aleph, CrowdCAD, IndianaUniversity ATAK plugins)"
+    },
+    {
+      "category": "dependency",
+      "created": 1796251708762,
+      "evidence": "Mostly dev-server and test tooling, so the risk is to the developer machine while it runs; nothing here ships to users.",
+      "fix": "Run npm audit fix / bump vite and vitest majors; ignore the archived plugin unless it is revived.",
+      "id": "S78",
+      "location": "TAK-Plugin-UI-Builder package-lock.json (vitest 2.1.8, vite 5.4.11, esbuild, ws, zod); CloudTAK-Plugin_CommandTAK_CAP plugin/package-lock.json (13 packages)",
+      "repo": "TAK-Plugin-UI-Builder",
+      "severity": "low",
+      "status": "open",
+      "title": "Build-time npm packages have advisories (also the archived CommandTAK plugin)"
+    },
+    {
+      "category": "ci",
+      "created": 1796251708763,
+      "evidence": "The build job, which runs npm ci on dev's code, holds pages: write and id-token: write; only the deploy job needs them.",
+      "fix": "Move pages/id-token permissions to the deploy job, pin actions to SHAs and set persist-credentials: false.",
+      "id": "S79",
+      "location": "TAK-Plugin-UI-Builder .github/workflows/pages.yml:13-22 (workflow_run builds dev with those permissions); TAK-Portfolio Pages workflow lines 10-11",
+      "repo": "TAK-Plugin-UI-Builder",
+      "severity": "low",
+      "status": "open",
+      "title": "Pages workflows grant pages/id-token write to the whole workflow (also TAK-Portfolio)"
+    },
+    {
+      "category": "ci",
+      "created": 1796251708764,
+      "evidence": "zizmor flags ${{ }} expansion of event data inside run: steps; local.properties holds SDK sample key passwords and local paths.",
+      "fix": "Leave archived or delete it; if revived, move expressions into env: and remove the committed files.",
+      "id": "S80",
+      "location": ".github/workflows release workflow lines 70, 82; local.properties; app/featurelink.keystore; app/build/ (110 files)",
+      "repo": "ATAK-Plugin_FeatureLink",
+      "severity": "low",
+      "status": "open",
+      "title": "Archived repo: release workflow template injection, plus committed local.properties, keystore and build output"
+    },
+    {
+      "category": "settings",
+      "created": 1796251708765,
+      "evidence": "Visitors and clones get an agent working branch instead of a reviewed main.",
+      "fix": "Merge the work into main and set main as the default branch.",
+      "id": "S81",
+      "location": "Default branch: claude/fervent-heisenberg-rfawic",
+      "repo": "TAK-PluginSuite-WMD_Plotter",
+      "severity": "low",
+      "status": "open",
+      "title": "The default branch is a claude/ working branch"
+    },
+    {
+      "category": "hygiene",
+      "created": 1796251708766,
+      "evidence": "None has a commit by you, but they sit under your account and show up in searches.",
+      "fix": "Delete the forks you don't use; keep any you need private or archived.",
+      "id": "S82",
+      "location": "tak-cad (client .p12 + truststore, keystore passwords in build.gradle, release APKs); tak-ml (client/server .p12 and keystores in assets); takserver-installer (fixed DB and keystore passwords in CoreConfig templates, setenforce 0); mestastic-tak-bridge (anonymous Mosquitto, committed password hash, 62 vulnerable npm packages); auto-gpt-web (57); wintak-plugin-template",
+      "repo": "jpat-12 (forks)",
+      "severity": "low",
+      "status": "open",
+      "title": "Forks carry upstream secrets and vulnerable dependencies"
+    },
+    {
+      "category": "hygiene",
+      "created": 1796251708767,
+      "evidence": "Competition-style passwords and a malformed hash; none match the reused family (apart from S3's line). Microsoft binaries are redistributed.",
+      "fix": "Remove the passwords file and binaries; read passwords from a prompt.",
+      "id": "S83",
+      "location": "secure.bat:345, 449; Main.bat:312; PowerShell script :92; users_groups.py:48; Script Passwords.txt; readme.md:11",
+      "repo": "cypat",
+      "severity": "low",
+      "status": "open",
+      "title": "Generic all-user passwords, a passwords file and Microsoft binaries are committed"
+    },
+    {
+      "category": "hygiene",
+      "created": 1796251708768,
+      "evidence": "The sshd_config has PermitRootLogin yes and scripts from that period installed it; the history file has no secrets.",
+      "fix": "Check hosts set up from that era for PermitRootLogin yes; purge if you rewrite history anyway.",
+      "id": "S84",
+      "location": "a959a94 (removed in ee992fd and c5e79cb)",
+      "repo": "TeamAwearnessKit-Esri-Integration",
+      "severity": "low",
+      "status": "open",
+      "title": "Shell history and an sshd_config with root login were committed"
+    },
+    {
+      "category": "pii",
+      "created": 1796251708769,
+      "evidence": "Positions in the test CoT are made up; the identifiers link you to the scripts.",
+      "fix": "Replace with placeholders in the current files.",
+      "id": "S85",
+      "location": "scripts/*/arcgis.sh:135-210 (your callsign in test CoT); CAP-Incident_Icons commit 2033bb4 (personal Gmail); a CAP-email-derived username throughout the legacy repos",
+      "repo": "TeamAwearnessKit-Esri-Integration",
+      "severity": "low",
+      "status": "open",
+      "title": "Personal identifiers appear in public repos"
+    },
+    {
+      "category": "license",
+      "created": 1796251708770,
+      "evidence": "Not yours to redistribute.",
+      "fix": "Remove them or link to the source.",
+      "id": "S86",
+      "location": "A Texas TAK SOP PDF and a TSTAK-copyrighted page template",
+      "repo": "TeamAwearnessKit",
+      "severity": "low",
+      "status": "open",
+      "title": "Third-party material is republished"
+    },
+    {
+      "category": "hardening",
+      "created": 1796251708771,
+      "evidence": "/_/ is a brute-force target; the superuser password is visible in ps; if provision_schema fails after setup-pocketbase.js reopens sign-up it stays open (any account reads every event); requests with neither Origin nor Referer pass the CSRF check (SameSite=Lax mitigates).",
+      "fix": "Restrict /_/ to LAN/VPN or forward_auth, pass the password via env/stdin, close sign-up in a finally block, and require a matching Origin on writes.",
+      "id": "S87",
+      "location": "infratak/crowdcad_caddy.py:120; crowdcad_app.py:388-389, 390-393; infratak/crowdcad_infratak.py:1108-1126",
+      "repo": "TAK-PluginSuite-CrowdCAD",
+      "severity": "low",
+      "status": "open",
+      "title": "CrowdCAD hardening: public PocketBase admin, password on the command line, sign-up can stay open, CSRF gap"
+    },
+    {
+      "category": "dos",
+      "created": 1796251708772,
+      "evidence": "Each failed unauthenticated login sleeps 1 s on one of 16 threads, so about 16 parallel bad logins stall phone downloads.",
+      "fix": "Count failures per IP and return 429 quickly, or rate-limit in Caddy.",
+      "id": "S88",
+      "location": "service/aleph_tak/admin.py:153; service/aleph_tak/__main__.py:30",
+      "repo": "TAK-PluginSuite-Aleph",
+      "severity": "low",
+      "status": "open",
+      "title": "Failed logins tie up the server's threads"
+    },
+    {
+      "category": "hardening",
+      "created": 1796251708773,
+      "evidence": "get.docker.com | sh; bearer token in curl arguments; an ifconfig.me lookup reveals the host IP; tar-then-chmod race; SSH passwords saved in plaintext settings; StrictHostKeyChecking=accept-new.",
+      "fix": "Install Docker from the signed repo, pass tokens via env or a file, drop the IP lookup, umask 077, don't persist SSH passwords, and pin host keys.",
+      "id": "S89",
+      "location": "authentik-restore.sh:46, 142, 155; authentik-backup.sh:97-98; migrate_authentik.py:149, 229, 279, 365",
+      "repo": "InfraTAK-Module-MigrateAuthentik",
+      "severity": "low",
+      "status": "open",
+      "title": "Migration scripts: curl|sh, tokens on the command line, plaintext SSH passwords"
+    },
+    {
+      "category": "hardening",
+      "created": 1796251708774,
+      "evidence": "The uploaded client key is 0644, the p12 password goes on the openssl command line, the password is kept in browser localStorage, and uploaded SVG icons are served from the console origin (stored XSS an admin could plant).",
+      "fix": "0640 with a group, -passin env:, don't persist the password, and reject .svg.",
+      "id": "S90",
+      "location": "esri.py:1331-1342, 1589, 1684-1687, 1708-1722",
+      "repo": "infra-tak",
+      "severity": "low",
+      "status": "open",
+      "title": "esri.py hardening: key permissions, password on the command line and in localStorage, SVG uploads"
+    },
+    {
+      "category": "encryption",
+      "created": 1796251708775,
+      "evidence": "Key and encrypted store share one Docker volume; the key file is written before chmod 0600; RememberVerification=true probably adds a long-lived 'remember this device' cookie to the stored jar.",
+      "fix": "Load the key from a secret store, create the file 0600 atomically, and stop requesting the remember flag.",
+      "id": "S91",
+      "location": "backend/auth/session_store.py:32-44; backend/auth/eservices.py:252, 405",
+      "repo": "WMIRS-Auth",
+      "severity": "low",
+      "status": "open",
+      "title": "The Fernet key sits next to the data it protects"
+    },
+    {
+      "category": "hardening",
+      "created": 1796251708776,
+      "evidence": "next= is followed without checking; /status/ shows mission name and location, IC name, callsigns, routes and tail numbers to anyone (maybe intended); settings.local.json holds a default superuser password (doesn't match the current hash); the audit log trusts X-Forwarded-For.",
+      "fix": "Use url_has_allowed_host_and_scheme, confirm /status/ should be public, delete settings.local.json from git, and take the client IP from the proxy you trust.",
+      "id": "S92",
+      "location": "accounts/views.py:23-24 (fixed on High_Fixes); command/views.py:11-50; .claude/settings.local.json; audit.py:49",
+      "repo": "TACTICS-WMIRS",
+      "severity": "low",
+      "status": "open",
+      "title": "Small fixes: open redirect, public /status/ page, a default superuser password in local settings, spoofable audit IP"
+    },
+    {
+      "category": "ssrf",
+      "created": 1796251708777,
+      "evidence": "Anyone who can edit the ArcGIS layer can make the tool request internal URLs; debug=True; 516 images from a training mission are committed and likely carry EXIF GPS.",
+      "fix": "Allow only known image hosts, turn debug off, and keep images out of git.",
+      "id": "S93",
+      "location": "app.py:146-152, 190",
+      "repo": "CAP-ImageViewerDownload",
+      "severity": "low",
+      "status": "open",
+      "title": "The tool fetches any image URL from feature attributes, runs with debug on, and commits mission photos"
+    },
+    {
+      "category": "logging",
+      "created": 1796251708778,
+      "evidence": "QR text can include token= or a CalTopo key=, and it lands in ATAK's log.",
+      "fix": "Log only the host, or log only in debug builds.",
+      "id": "S94",
+      "location": "QrScanDialog.java:426",
+      "repo": "ATAK-Plugin-QuickCapture",
+      "severity": "low",
+      "status": "open",
+      "title": "Full QR contents are logged in release builds (also FieldTAK branches)"
+    },
+    {
+      "category": "path-traversal",
+      "created": 1796251708779,
+      "evidence": "A malicious or compromised Aleph server could write outside atak/tools/aleph; the real service cleans names, so other users can't trigger it.",
+      "fix": "Allow only ^[A-Za-z0-9._-]+\\.zip$ and check the resolved path stays in the folder.",
+      "id": "S95",
+      "location": "atak/…/download/PackageDownloader.java:70-72; api/Models.java:120",
+      "repo": "TAK-PluginSuite-Aleph",
+      "severity": "low",
+      "status": "open",
+      "title": "The ATAK plugin trusts the server's package filename"
+    },
+    {
+      "category": "privacy",
+      "created": 1796251708780,
+      "evidence": "The key is saved in ATAK's default preferences, which PreferenceControl export writes into shareable .pref files; the overlay sends the phone's position to api.what3words.com up to every 15 s while moving; the built-in key can be pulled from any APK copy.",
+      "fix": "Use plugin-private preferences, make the readout on-demand or route it through a relay, and keep APKs off public releases.",
+      "id": "S96",
+      "location": "ATAK5.6-Responder ApiKey.java:21, 27; the W3wReadout overlay; README.md:53",
+      "repo": "TAK-PluginSuite-IndianaUniversity",
+      "severity": "low",
+      "status": "open",
+      "title": "Responder: what3words key in shared prefs and always-on position lookups"
+    },
+    {
+      "category": "signing",
+      "created": 1796251708781,
+      "evidence": "Anyone can sign an 'update' that installs over the app (documented as intentional for the class); on that branch any signed-in user can write cheers as anyone and read every profile.",
+      "fix": "Use a private release key if this ever ships, and scope the Firestore rules to the signed-in user.",
+      "id": "S97",
+      "location": "app/build.gradle.kts:35-49, app/signing/debug.keystore; firestore.rules on claude/project-thread-fljtyw",
+      "repo": "CSCN375-PlaneCatcher",
+      "severity": "low",
+      "status": "open",
+      "title": "Release builds use the committed debug keystore; Firestore rules are open on one branch"
+    },
+    {
+      "category": "hardening",
+      "created": 1796251708782,
+      "evidence": "Any local user can read the TLS key; anyone can list live paths with start time, bytes and viewer count; ports opened that RTSP-over-TCP doesn't need.",
+      "fix": "chmod 600 the key, put stream-info behind auth, limit CORS, close unused ports, pin MediaMTX with a checksum, and add SRI.",
+      "id": "S98",
+      "location": "install.sh:735-736 and renew-certs.sh:116-117 (chmod 644 on the private key); admin/app.py:107-111, 234-252 (stream-info); mediamtx.yml (HLS/WebRTC CORS *, UDP 8000/8001); MediaMTX 'latest' without checksum; CDN scripts without SRI",
+      "repo": "VISTA_Server",
+      "severity": "low",
+      "status": "open",
+      "title": "VISTA hardening: world-readable TLS key, open activity endpoint, CORS *, unverified MediaMTX"
+    },
+    {
+      "category": "opsec",
+      "created": 1796251708783,
+      "evidence": "The TAK Server's public IP is a default, a TAK host:port is hard-coded, and your personal phone and email are in the scripts and README.",
+      "fix": "Move them to the install-time config.",
+      "id": "S99",
+      "location": "install.sh:194; create-stream.sh:51, 273-275; send-credentials.py:353-356, 421-423; README.md:243",
+      "repo": "VISTA_Server",
+      "severity": "low",
+      "status": "open",
+      "title": "OPSEC identifiers in code: TAK Server IP, host and port, personal phone and email"
+    },
+    {
+      "category": "availability",
+      "created": 1796251708784,
+      "evidence": "A stray YMLEOF line and a user entry outside authInternalUsers break the config (confirmed with PyYAML on a synthetic copy); delete-stream.sh deletes everything after the last user. The infratak-module branch fixes both with mtx_users.py.",
+      "fix": "Merge mtx_users.py to main or port its validation.",
+      "id": "S100",
+      "location": "create-stream.sh:103-145; delete-stream.sh:62",
+      "repo": "VISTA_Server",
+      "severity": "low",
+      "status": "open",
+      "title": "On main, create-stream.sh writes a mediamtx.yml that doesn't parse"
+    },
+    {
+      "category": "auth",
+      "created": 1796251708785,
+      "evidence": "Caddy proxies /hls/* to 127.0.0.1:8888 with no trusted-proxy setting, so any loopback-scoped grant in infra-TAK's mediamtx.yml would apply to the whole internet.",
+      "fix": "Refuse to deploy if any loopback user has read, playback or publish, or set MediaMTX's trusted proxies.",
+      "id": "S101",
+      "location": "infratak/vista.py:266-281 (origin/infratak-module)",
+      "repo": "VISTA_Server",
+      "severity": "low",
+      "status": "open",
+      "title": "infratak-module branch: every HLS viewer may look like localhost to MediaMTX (needs checking)"
+    },
+    {
+      "category": "availability",
+      "created": 1796251708786,
+      "evidence": "Every feature plus a 30-day AOI circle goes through ICotMessageSender.Send, paging is unbounded at 2,000 per page, and each refresh uses new GUIDs; if that sender goes to the server, one layer floods the network and reveals the area of interest.",
+      "fix": "Render locally, cap feature counts, and use stable UIDs.",
+      "id": "S102",
+      "location": "Services/OverlayManager.cs:48, 84, 108; ViewModels/OpenAtlasDockPane.cs:303-312; Services/ArcGisFeatureService.cs:13-41",
+      "repo": "WinTAK-Plugin-OpenAtlas",
+      "severity": "low",
+      "status": "open",
+      "title": "OpenAtlas may push thousands of markers to every TAK user (needs checking)"
+    },
+    {
+      "category": "secret-handling",
+      "created": 1796251708787,
+      "evidence": "The full URL with user:pass is written to %TEMP% on every start and never deleted (undoing DPAPI storage) and to ATAK's log; passwords sit in plaintext prefs; camera Basic auth goes out over plaintext RTSP.",
+      "fix": "Log redacted URLs only in debug mode, delete temp files on stop, and wrap stored secrets with the Android Keystore.",
+      "id": "S103",
+      "location": "WinTAK/Services/StreamingService.cs:50-60 (%TEMP%\\ICUVideoStreamer_ffmpeg_cmd.txt); ATAK share/SelfMarkerFov.java:73, 99, util/Prefs.java:116, 127, capture/NetworkCameraSource.java:168-170; VideoStream branch klv-data-testing StreamingService.cs:51-58",
+      "repo": "TAK-PluginSuite-ATAK_ICU",
+      "severity": "low",
+      "status": "open",
+      "title": "Stream credentials end up in logs, temp files and plaintext prefs (also WinTAK-Plugin-VideoStream)"
+    },
+    {
+      "category": "packaging",
+      "created": 1796251708788,
+      "evidence": "It walks the folder with an exclude list, so stray keystores, .env files, app/libs/main.jar or .gradle would go into the zip.",
+      "fix": "Build the file list from git ls-files.",
+      "id": "S104",
+      "location": "build_submission_zip.py",
+      "repo": "TAK-PluginSuite-ATAK_ICU",
+      "severity": "low",
+      "status": "open",
+      "title": "The TAK.gov submission zip sweeps in the whole folder"
+    },
+    {
+      "category": "availability",
+      "created": 1796251708789,
+      "evidence": "Default send mode is Broadcast; the initial scan and every WinTAK restart resend all geotagged photos with new UIDs and a 365-day stale time; all incoming b-i-x-i CoT from every sender is silently dropped.",
+      "fix": "Default to a chosen contact or group, use stable UIDs and shorter stale times, and only drop the plugin's own echoes.",
+      "id": "S105",
+      "location": "ImageSyncDockPane.cs:122, 212, 435, 522; ImageEntry.cs:51; ImageSyncModule.cs:41-56",
+      "repo": "WinTAK-Plugin-ImageFolderSync",
+      "severity": "low",
+      "status": "open",
+      "title": "Photos are re-broadcast to everyone on every restart, and incoming image CoT is dropped"
+    },
+    {
+      "category": "secret-handling",
+      "created": 1796251708790,
+      "evidence": "Plaintext JSON secrets, the token sent to http URLs, and teams Red and Maroon emitted as a-h-G-U-C (hostile).",
+      "fix": "Use DPAPI, require https, and map team colours to friendly types.",
+      "id": "S106",
+      "location": "AppSettings.cs:18, 51; CotBuilder.cs:18, 26; branch claude/review-build-output-dXKg8 (MediaMTX password stored the same way)",
+      "repo": "WinTAK-ICU_StandaloneApp",
+      "severity": "low",
+      "status": "open",
+      "title": "Stream password and OpenTAK token stored in plaintext and sent over http; two teams broadcast as hostile"
+    },
+    {
+      "category": "oauth",
+      "created": 1796251708791,
+      "evidence": "TAKX and WinTAK 5.7 send no state; EsriDashboard ATAK never compares it and WinTAK skips the check when it's missing; both EsriDashboard clients sign in through embedded browsers. PKCE limits the impact.",
+      "fix": "Send and verify state everywhere and use the system browser.",
+      "id": "S107",
+      "location": "TAKX LoopbackOAuthFlow.java:43-93; WinTAK5.7 ArcGisAuthService.cs:77-117; EsriDashboard ATAK :653-665, WinTAK EsriDashboardDockPane.cs:189",
+      "repo": "TAK-PluginSuite-FeatureLink",
+      "severity": "low",
+      "status": "open",
+      "title": "Some OAuth flows send or check no state (also EsriDashboard)"
+    },
+    {
+      "category": "hardening",
+      "created": 1796251708792,
+      "evidence": "SafeFetch misses hex IPv4-mapped/NAT64/6to4 addresses, allows http: and re-sends the Bearer on redirects (the allowlist blocks it today); uploads are served inline with a MIME type from the name (console-user XSS); shared files can set rendererOverride uid/group; no size limits in zipReader; QrHelper follows http links.",
+      "fix": "Close each gap: normalise and block those ranges, https only, drop auth on redirects, serve uploads as attachments, ignore overrides from shared files, cap zip sizes.",
+      "id": "S108",
+      "location": "TAKPortal featurelinkSafeFetch.service.js:104-114, 129-131, 255 (dev); Infra-TAK featurelink_displayconfig.py:409-416 (dev); ATAK AutoIconset rendererOverride; feat zipReader.ts:51-66; QrHelper.java:112-143",
+      "repo": "TAK-PluginSuite-FeatureLink",
+      "severity": "low",
+      "status": "open",
+      "title": "FeatureLink hardening: SafeFetch gaps, inline uploads, shared-file overrides, zip bomb"
+    },
+    {
+      "category": "token-storage",
+      "created": 1796251708793,
+      "evidence": "Tokens are stored in plaintext in Postgres and passed as ?token=; the trusted-host check doesn't require https; WinTAK stores the access token in plaintext.",
+      "fix": "Encrypt tokens at rest, send them in headers, require https, and use DPAPI on WinTAK.",
+      "id": "S109",
+      "location": "CloudTAK/server/plugin-esri-dashboard.ts:170-181 (isTrustedArcGisHost); token storage; WinTAK :681",
+      "repo": "TAK-PluginSuite-EsriDashboard",
+      "severity": "low",
+      "status": "open",
+      "title": "Token hygiene: plaintext tokens in Postgres, ?token= URLs, https not required"
+    },
+    {
+      "category": "prompt-injection",
+      "created": 1796251708794,
+      "evidence": "Imported notes, intents and starters are handed to Claude Code as the 'source of truth'; the Anthropic key is in localStorage on jpat-12.github.io, which other Pages sites and the /dev/ preview share, with no CSP.",
+      "fix": "Present designer text as untrusted data and re-confirm starters; use a custom domain or sessionStorage plus a CSP.",
+      "id": "S110",
+      "location": "src/export/handoff.ts:50-92, 165-190; src/ai/keys.ts:4-11",
+      "repo": "TAK-Plugin-UI-Builder",
+      "severity": "low",
+      "status": "open",
+      "title": "Imported project text steers the coding agent, and the API key sits in localStorage on a shared origin"
+    },
+    {
+      "category": "config",
+      "created": 1796251708795,
+      "evidence": "The WMIRS-Auth URL is baked in, and f.url from the backend goes into :href without an http(s) check.",
+      "fix": "Read the endpoint from plugin config and allow only http(s) links.",
+      "id": "S111",
+      "location": "config.ts:4; CommandTAK wmirs.ts:14, FilesTab.vue:50",
+      "repo": "CloudTAK-Plugin-StatusBoard_CAP",
+      "severity": "low",
+      "status": "open",
+      "title": "Production endpoint hard-coded; a backend link is bound without a scheme check (also CommandTAK)"
+    },
+    {
+      "category": "supply-chain",
+      "created": 1796251708796,
+      "evidence": "A compromised CDN or a bad 1.x release runs in the WebTAK origin.",
+      "fix": "Pin exact versions with integrity hashes, or bundle them.",
+      "id": "S112",
+      "location": "config.js:41, player.js:30-45 (hls.js@1 from jsDelivr); TAK-Portfolio index.html:5 (fuse.js from cdnjs, no CSP)",
+      "repo": "WebTAK-Plugin-VideoViewer",
+      "severity": "low",
+      "status": "open",
+      "title": "Scripts load from CDNs with floating versions and no SRI (also TAK-Portfolio)"
+    },
+    {
+      "category": "injection",
+      "created": 1796251708797,
+      "evidence": "GitHub webhook text is passed to a Claude run that has write tools; task due_date goes into an attribute without escaping; the README names a server and shows a Telegram chat ID.",
+      "fix": "Mark webhook text as untrusted data and limit that run's tools, escape and validate due_date as an ISO date, and trim the README.",
+      "id": "S113",
+      "location": "server.py:791-870; index.html:506; README.md:76",
+      "repo": "Personal-Project-Tracker",
+      "severity": "low",
+      "status": "open",
+      "title": "Webhook text reaches Claude with write tools, and due_date is rendered unescaped"
+    },
+    {
+      "category": "opsec",
+      "created": 1796251708798,
+      "evidence": "25 private repos are named, including Illinois Wing org repos and a description of WMIRS-Auth as reverse-engineering eServices.",
+      "fix": "List only public work, and describe sensitive projects generically.",
+      "id": "S114",
+      "location": "index.html:240-285; TAK-Portfolio links the private CrowdCAD repo",
+      "repo": "portfolio",
+      "severity": "low",
+      "status": "open",
+      "title": "The portfolio lists private and wing repos"
+    },
+    {
+      "category": "guardrail",
+      "created": 1796251708799,
+      "evidence": "The hook isn't installed on plain clones and the scaffolder hides install failures; the per-stack gitignore lacks *.env, *.db/*.sqlite, venv, *.pref and *.bks; --platform TAKPortal passes the name check but aborts before .gitignore and the hook are created.",
+      "fix": "Fail loudly when hook install fails, add the SECURITY-PRACTICES.md §8.3 patterns to every stack's gitignore, and fix the TAKPortal path.",
+      "id": "S115",
+      "location": "scripts/new-tak-project.sh:58, 76-95, 120-121; templates/gitignore/*",
+      "repo": "TAK-Template-AgentWorkspace",
+      "severity": "low",
+      "status": "open",
+      "title": "New projects get weak defaults"
+    }
+  ],
+  "items": [
+    {
+      "approvedAt": 1796233996345,
+      "aspect": "General",
+      "blockedBy": "",
+      "created": 1796232982881,
+      "doneWhen": "",
+      "finished": 1796247571244,
+      "kind": "request",
+      "log": [
+        {
+          "at": 1796232982881,
+          "text": "Added"
+        },
+        {
+          "at": 1796232986173,
+          "text": "Sent to Claude: run now"
+        },
+        {
+          "at": 1796233200000,
+          "text": "Claude: blocked. The dispatch session has no GitHub access to this repo, so PR6 wasn't reviewed, merged or pushed"
+        },
+        {
+          "at": 1796233300000,
+          "text": "R1: review thread started with repo access (earlier block superseded)"
+        },
+        {
+          "at": 1796233800000,
+          "text": "R1: reviewed PR 6. Targets dev, no conflicts, all CI green except CodeQL (1 false-positive high alert). Waiting on Jon to dismiss it, then Approve & merge. Nothing merged."
+        },
+        {
+          "at": 1796233875069,
+          "text": "You marked it not working: can you give me more information on how to do this?"
+        },
+        {
+          "at": 1796233880341,
+          "text": "Sent to Claude: run now"
+        },
+        {
+          "at": 1796233996345,
+          "text": "You approved the PR for merge"
+        },
+        {
+          "at": 1796243169498,
+          "text": "You edited it"
+        },
+        {
+          "at": 1796244500000,
+          "text": "R1: PR 6 was already merged into dev on GitHub at 17:52Z (merge 66cebe6). All 27 checks on dev passed. Ready to test."
+        },
+        {
+          "at": 1796247571244,
+          "text": "You marked it finished"
+        }
+      ],
+      "note": "Is this ready to merge and push to dev?",
+      "num": "R1",
+      "prState": "merged",
+      "prUrl": "https://github.com/jpat-12/TAK-PluginSuite-FeatureLink/pull/6",
+      "prevStatus": "test",
+      "priority": "normal",
+      "queuedAt": 1796233880341,
+      "repo": "TAK-PluginSuite-FeatureLink",
+      "status": "done",
+      "tags": [
+        "TAK-PluginSuite-FeatureLink",
+        "General"
+      ],
+      "title": "FeatureLink - TAKX - PR6",
+      "updated": 1796247571244,
+      "verified": "R1 review of PR 6 (head 9d43841): targets dev, 0 commits behind dev, GitHub says mergeable, no conflicts. All build/test jobs green, including 'CI required checks', TAKX 5.8 build/test/installer, gitleaks, npm audit and all CodeQL language scans. One check is red: the CodeQL summary, for 1 high alert at FeatureLinkController.java:618 ('user-controlled bypass of sensitive method'). I agree with your PR comment that it's a false positive: auth.isAuthenticated() only picks hint text, nothing is gated on it. The other 15 CodeQL items are notes (unused params, mostly in the compile-only TAKX stubs). Quick security read: OAuth listener binds loopback only, uses PKCE, auth.json is owner-only, no TLS overrides. Not blocking: PR body still says PRIVACY.md doesn't list TAKX (it does now); VERSION stays 2.12.13 (a MINOR bump to 2.13.0 is your call)."
+    },
+    {
+      "aspect": "General",
+      "blockedBy": "",
+      "created": 1796242898143,
+      "doneWhen": "",
+      "kind": "request",
+      "log": [
+        {
+          "at": 1796242898143,
+          "text": "Added"
+        },
+        {
+          "at": 1796242903014,
+          "text": "Sent to Claude: run now"
+        },
+        {
+          "at": 1796243300000,
+          "text": "Started: reading DispatchTAK to draft a migration plan"
+        },
+        {
+          "at": 1796244600000,
+          "text": "R2: PR 1 opened with docs/MIGRATION-PLAN.md. Needs your pick of path A/B/C and the IU ownership answer before any code moves."
+        },
+        {
+          "at": 1796249000000,
+          "text": "R2: answered in R2.1 (path B, Jon owns the IU code). Plan updated in PR 1; follow-on work tracked in R2.1."
+        }
+      ],
+      "note": "Please start creating a plan for how we can get stuff migrated and working on this",
+      "num": "R2",
+      "prState": "open",
+      "prUrl": "https://github.com/jpat-12/DispatchTAK/pull/1",
+      "priority": "normal",
+      "queuedAt": 1796242903013,
+      "repo": "DispatchTAK",
+      "status": "test",
+      "tags": [
+        "DispatchTAK",
+        "General"
+      ],
+      "title": "DispatchTAK Planning",
+      "todo": "Review the plan in PR 1. Work continues under R2.1 (spec questions), then R2.2 to R2.5.",
+      "updated": 1796249000000,
+      "verified": "R2: DispatchTAK is still an untouched copy of the agent template (1 commit), so 'stuff' = the CrowdCAD for TAK suite (v1.1.1, 45c8fc0) per the tracker's repo note. Wrote docs/MIGRATION-PLAN.md (PR 1, docs only): licensing/ownership table for a sold product (CrowdCAD app is AGPL-3.0; bridge dispatch.py is a port of CrowdCAD's handlers and may be a derivative; CloudTAK plugin came from the IU suite; 'CrowdCAD' name; what3words terms), paths A/B/C (recommends C), phases 0-6 (decisions + legal, seed without history + PROVENANCE.md, rename/de-ILWG, backend seam, sellable packaging/updates/licensing/HIPAA, real-host verification, own engine), and decisions D1-D7."
+    },
+    {
+      "askReason": "Spec draft 1 is in PR 1 (docs/cleanroom/SPEC.md). Answer its 6 open questions (§11), e.g. when the last unit leaves an open call, should it reopen as Pending (spec) or resolve (CrowdCAD)? Then start R2.2 (build the engine) in a NEW thread with only DispatchTAK attached, so the builder never sees CrowdCAD code.",
+      "aspect": "General",
+      "created": 1796246402983,
+      "kind": "sub-item",
+      "log": [
+        {
+          "at": 1796246402983,
+          "text": "Added"
+        },
+        {
+          "at": 1796246405472,
+          "text": "Sent to Claude: run now"
+        },
+        {
+          "at": 1796246500000,
+          "text": "Started: path B (own engine, CrowdCAD parity), clean-room spec first"
+        },
+        {
+          "at": 1796249000000,
+          "text": "R2.1: spec draft 1 + clean-room process pushed to PR 1; plan updated. Needs your answers to 6 spec questions."
+        }
+      ],
+      "num": "R2.1",
+      "prState": "open",
+      "prUrl": "https://github.com/jpat-12/DispatchTAK/pull/1",
+      "priority": "normal",
+      "queuedAt": 1796246405472,
+      "repo": "DispatchTAK",
+      "status": "ask",
+      "tags": [
+        "DispatchTAK",
+        "General"
+      ],
+      "title": "i own everything except the CrowdCAD backend. i want basically a 1-1 verison of CrowdCADs stuff but i cant just copy past it so you need to write it.",
+      "todo": "Jon: answer SPEC §11 (D-ACCESS-1, D-ASSIGN-1, D-DETACH-1, D-EQRUN-1, D-UI-1, D-STACK-1). Next: R2.2 engine v1 in a new thread (DispatchTAK only), R2.3 seed TAK side, R2.4 wire + real-host test, R2.5 legal packet.",
+      "updated": 1796249000000,
+      "verified": "R2.1: Path B recorded in the migration plan (own engine, CrowdCAD parity; Jon owns everything but CrowdCAD). Added docs/cleanroom/PROCESS.md (spec author vs implementer, what each may read; dispatch.py never copied), SPEC.md draft 1 (accounts/roles, venues + GIS import, events, units, posting schedule, equipment custody, call statuses/outcomes, create/assign/progress/close cascade, clinic board, surge, field ack, summary/CSV, TAK API kept) in DispatchTAK's own model (per-record versions, append-only history, real coordinates, PHI boundary in engine), SOURCES.md (CrowdCAD public README/user guide/ICD + Jon's suite docs/tests; no CrowdCAD source read). Lawyer review still recommended before selling. PR gitleaks check is red for a workflow permission (not a leak), waiting on Jon's OK to fix.",
+      "parentNum": "R2"
+    },
+    {
+      "aspect": "General",
+      "created": 1796247433240,
+      "finished": 1796247582801,
+      "kind": "sub-item",
+      "log": [
+        {
+          "at": 1796247433240,
+          "text": "Added"
+        },
+        {
+          "at": 1796247582801,
+          "text": "You marked it finished"
+        }
+      ],
+      "num": "R2.1.1",
+      "prevStatus": "open",
+      "priority": "normal",
+      "repo": "DispatchTAK",
+      "status": "done",
+      "tags": [
+        "DispatchTAK",
+        "General"
+      ],
+      "title": "give me a list of things i need to respond to and their potential answers please",
+      "updated": 1796247582801,
+      "parentNum": "R2.1"
+    },
+    {
+      "askReason": "14 items waiting on you, each with suggested answers (see Verified). Answering 1-6 unblocks building the engine.",
+      "aspect": "General",
+      "batchedAt": 1796247585018,
+      "created": 1796247451846,
+      "kind": "sub-item",
+      "log": [
+        {
+          "at": 1796247451846,
+          "text": "Added"
+        },
+        {
+          "at": 1796247585019,
+          "text": "Added to the batch"
+        },
+        {
+          "at": 1796247700000,
+          "text": "Started (batch)"
+        },
+        {
+          "at": 1796247710000,
+          "text": "R2.1.2: list of 14 open questions with suggested answers is in Verified"
+        }
+      ],
+      "num": "R2.1.2",
+      "priority": "normal",
+      "repo": "DispatchTAK",
+      "status": "ask",
+      "tags": [
+        "DispatchTAK",
+        "General"
+      ],
+      "title": "give me a list of things i need to respond to and potential answers for them please",
+      "updated": 1796247700000,
+      "verified": "R2.1.2: things waiting on you (recommendation marked ★)\n\nENGINE SPEC (SPEC.md §11)\n1. When the last unit leaves an open call, what happens to the call?\n   a) ★ Goes back to Pending, so it stays on the board until someone else takes it\n   b) Closes as Resolved (CrowdCAD's behaviour)\n   c) Dispatcher must pick an outcome before the last unit can leave\n2. Assigning a unit that's already on another open call?\n   a) ★ Refuse, with a separate \"Reassign\" button that takes it off the old call first\n   b) Allow, with a warning (unit shows on both calls)\n   c) Allow silently\n3. Bridge/integration access tokens?\n   a) ★ One token per server, limited to org-wide events\n   b) One token per event (safer, more setup each event)\n   c) One per server with full access to every event\n4. Equipment-only runs (a unit sent just to drop off equipment)?\n   a) ★ Later, after v1 works end to end\n   b) In v1\n   c) Never\n5. Dispatcher screen?\n   a) ★ CloudTAK plugin for live dispatch + a small web app for setup, venues and summaries\n   b) Full standalone web app for everything (CloudTAK plugin optional)\n   c) CloudTAK plugin only (setup done there too)\n6. Engine language and database?\n   a) ★ Python + PostgreSQL, with SQLite for single-box/offline installs\n   b) Python + SQLite only\n   c) Node/TypeScript + PostgreSQL (same language as the CloudTAK plugin)\n\nMIGRATION PLAN (still open)\n7. CoT names: keep IU's __iucad_* or switch to DispatchTAK's own?\n   a) ★ Own names, with a switch that also sends IU's for IU Event CAD\n   b) Keep __iucad_* (works with IU Event CAD as is)\n8. Who hosts first?\n   a) ★ Customer on-prem first (smaller compliance load)\n   b) You host it in-house first\n   c) Both at once\n9. Must customers run infra-TAK?\n   a) ★ Support both: infra-TAK first, plain TAK Server install next\n   b) infra-TAK only\n10. Carry CrowdCAD for TAK's git history into DispatchTAK?\n   a) ★ No: fresh copy + a provenance note\n   b) Yes, full history\n11. What happens to CrowdCAD for TAK?\n   a) ★ Fixes only, stays the free edition\n   b) Archive it\n   c) Keep developing both\n\nREPO / PR\n12. OK to add `pull-requests: read` to secret-scan.yml? (gitleaks is red on PR 1 only because it lacks this; not a leak)\n   a) ★ Yes, here and in TAK-Template-AgentWorkspace so new repos don't hit it\n   b) Yes, DispatchTAK only\n   c) No\n13. PR 1 (plan + spec, docs only): review, then Approve & merge in the tracker when happy.\n14. Before selling: book the lawyer review (no rush until there's code).\n\nAnswering 1-6 unblocks R2.2 (building the engine in a new thread).\n",
+      "parentNum": "R2.1"
+    },
+    {
+      "aspect": "General",
+      "created": 1796247461562,
+      "finished": 1796247578459,
+      "kind": "sub-item",
+      "log": [
+        {
+          "at": 1796247461562,
+          "text": "Added"
+        },
+        {
+          "at": 1796247578459,
+          "text": "You marked it finished"
+        }
+      ],
+      "num": "R2.1.3",
+      "prevStatus": "open",
+      "priority": "normal",
+      "repo": "DispatchTAK",
+      "status": "done",
+      "tags": [
+        "DispatchTAK",
+        "General"
+      ],
+      "title": "test sub sub item",
+      "updated": 1796247578459,
+      "parentNum": "R2.1"
+    },
+    {
+      "approvedAt": 1796246282609,
+      "aspect": "App",
+      "blockedBy": "",
+      "created": 1796243079181,
+      "doneWhen": "",
+      "kind": "request",
+      "log": [
+        {
+          "at": 1796243079181,
+          "text": "Added"
+        },
+        {
+          "at": 1796243370247,
+          "text": "Sent to Claude: run now"
+        },
+        {
+          "at": 1796243460000,
+          "text": "Started"
+        },
+        {
+          "at": 1796244060000,
+          "text": "PR #2 opened: QC + TOPO pages removed"
+        },
+        {
+          "at": 1796244100000,
+          "text": "Mockups published: 5 screens"
+        },
+        {
+          "at": 1796244120000,
+          "text": "Needs you: pick a design, build-test PR #2"
+        },
+        {
+          "at": 1796246282609,
+          "text": "You approved the PR for merge"
+        },
+        {
+          "at": 1796246340000,
+          "text": "PR #2 squash-merged to master (b836453); no CI on this repo. Device build/test still needed"
+        }
+      ],
+      "note": "Create mockups on how to redo the UI to make it work. Remove the QC page and TOPO page too.",
+      "num": "R3",
+      "prState": "merged",
+      "prUrl": "https://github.com/jpat-12/ATAK-Plugin-FieldTAK_CAP_v2/pull/2",
+      "priority": "normal",
+      "queuedAt": 1796243370247,
+      "repo": "ATAK-Plugin-FieldTAK_CAP_v2",
+      "status": "test",
+      "tags": [
+        "ATAK-Plugin-FieldTAK_CAP_v2",
+        "App"
+      ],
+      "title": "UI Rework",
+      "todo": "Not build-tested yet: run assembleCivDebug/assembleCivRelease on master and test on a device (no ATAK SDK in the cloud). Then answer the mockup questions in docs/ui-mockups/README.md and pick a design to build.",
+      "updated": 1796246340000,
+      "verified": "QC and TOPO pages, their packages and the QR scanner removed (CAMERA permission + ZXing dropped). Panel is HOME + MESSAGES. javac parse clean, all R.* references resolve, secret scan clean. NOT built: no ATAK SDK in the cloud."
+    },
+    {
+      "approvedAt": 1796246280127,
+      "aspect": "App",
+      "created": 1796244823706,
+      "finished": 1796247607439,
+      "kind": "sub-item",
+      "log": [
+        {
+          "at": 1796244823706,
+          "text": "Added"
+        },
+        {
+          "at": 1796244826912,
+          "text": "Sent to Claude: run now"
+        },
+        {
+          "at": 1796244880000,
+          "text": "Started"
+        },
+        {
+          "at": 1796244930000,
+          "text": "Mockups updated: page buttons in the banner"
+        },
+        {
+          "at": 1796244950000,
+          "text": "Pushed to PR #2 (e402b50)"
+        },
+        {
+          "at": 1796244960000,
+          "text": "Needs you: check banner, build-test PR #2"
+        },
+        {
+          "at": 1796246280127,
+          "text": "You approved the PR for merge"
+        },
+        {
+          "at": 1796246340000,
+          "text": "PR #2 squash-merged to master (b836453)"
+        },
+        {
+          "at": 1796247607439,
+          "text": "You marked it finished"
+        }
+      ],
+      "num": "R3.1",
+      "prState": "merged",
+      "prUrl": "https://github.com/jpat-12/ATAK-Plugin-FieldTAK_CAP_v2/pull/2",
+      "prevStatus": "test",
+      "priority": "normal",
+      "queuedAt": 1796244826912,
+      "repo": "ATAK-Plugin-FieldTAK_CAP_v2",
+      "status": "done",
+      "tags": [
+        "ATAK-Plugin-FieldTAK_CAP_v2",
+        "App"
+      ],
+      "title": "lets put the page buttons in the banner",
+      "todo": "Build and check the banner on a device (not build-tested yet).",
+      "updated": 1796247607439,
+      "verified": "Mockups: Home/Message/Icons now have one banner (CAP FieldTAK, page buttons, callsign chip), no tab bar. PR #2: both main_layout variants put HOME/MESSAGES in the banner; XML parses, secret scan clean. Not built.",
+      "parentNum": "R3"
+    },
+    {
+      "aspect": "App",
+      "created": 1796247646937,
+      "kind": "sub-item",
+      "log": [
+        {
+          "at": 1796247646937,
+          "text": "Added"
+        }
+      ],
+      "num": "R3.2",
+      "priority": "normal",
+      "repo": "ATAK-Plugin-FieldTAK_CAP_v2",
+      "status": "open",
+      "tags": [
+        "ATAK-Plugin-FieldTAK_CAP_v2",
+        "App"
+      ],
+      "title": "Build the test APK for atak 5.7 and then we will go from there. give me a tinyurl link to it so i can import it easily",
+      "parentNum": "R3"
+    }
+  ]
+}
